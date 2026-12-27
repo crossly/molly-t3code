@@ -13833,7 +13833,7 @@ export class T3AppStore {
     const lines: string[] = [];
     lines.push('=== Molly T3Code Diagnostics Report ===');
     lines.push(`Generated: ${new Date().toISOString()}`);
-    lines.push(`App: Molly T3Code v1.0.0 (Protocol v2)`);
+    lines.push(`App: Molly T3Code v0.1.0 (Protocol v2)`);
     lines.push(`Viewport: ${viewportSummary}`);
     lines.push(`Host: ${env !== null ? `${env.label} (${env.status})` : 'None (offline)'}`);
     const activeUrl = env !== null && env.hostUrl.length > 0

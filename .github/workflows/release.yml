@@ -116,26 +116,56 @@ jobs:
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
           echo "asset=${ASSET_NAME}" >> "$GITHUB_OUTPUT"
 
+      - name: Prepare release notes
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        run: |
+          VERSION="${{ steps.meta.outputs.version }}"
+          VCODE="${{ steps.meta.outputs.vcode }}"
+          ASSET="${{ steps.meta.outputs.asset }}"
+          SHA=$(awk '{print $1}' dist/SHA256SUMS.txt)
+
+          {
+            echo "## 茉莉 T3Code · Molly T3Code v${VERSION} (\`${VCODE}\`)"
+            echo ""
+            echo "> 面向 HarmonyOS 全形态设备（手机 / 折叠屏 / 10.2\" 三折叠 / 平板 / 2-in-1）的原生 T3 Code Protocol v2 多智能体编程客户端。"
+            echo ""
+            echo "### 产物说明"
+            echo "- 安装包：\`${ASSET}\`（Release 未签名发行包 / Unsigned HAP，不含私钥签名）"
+            echo "- SHA-256：\`${SHA}\`"
+            echo "- 安装方式：请使用您自己的 HarmonyOS 开发者证书 / Profile 通过 \`hap-sign-tool\` 或 DevEco Studio 签名后，执行 \`hdc install -r <signed.hap>\` 安装。"
+            echo ""
+            echo "### 更新内容"
+          } > release-notes.md
+
+          python3 - "$VERSION" >> release-notes.md <<'PY'
+          import re, sys
+          ver = sys.argv[1]
+          txt = open('CHANGELOG.md', encoding='utf-8').read()
+          blocks = re.split(r'(?m)^(?=## )', txt)
+          matched = [b.strip() for b in blocks if b.startswith(f'## v{ver}')]
+          if matched:
+              print('\n\n'.join(matched))
+          else:
+              print('详见仓库 [CHANGELOG.md](CHANGELOG.md)。')
+          PY
+
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ steps.meta.outputs.tag }}
-          VERSION: ${{ steps.meta.outputs.version }}
           ASSET: ${{ steps.meta.outputs.asset }}
         run: |
-          SHA=$(awk '{print $1}' dist/SHA256SUMS.txt)
-          cat > release-notes.md <<EOF
-          ## 茉莉 T3Code · Molly T3Code v${VERSION}
-
-          - 产物：\`${ASSET}\`（Release 未签名包 / Unsigned HAP）
-          - SHA-256：\`${SHA}\`
-          - 完整变更详见 [CHANGELOG.md](CHANGELOG.md)。
-          EOF
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "dist/${ASSET}" "dist/SHA256SUMS.txt" --clobber
+            gh release edit "$TAG" --notes-file release-notes.md
           else
+            EXTRA_FLAGS=""
+            if [ "${{ inputs.prerelease }}" = "true" ]; then
+              EXTRA_FLAGS="--prerelease"
+            fi
             gh release create "$TAG" "dist/${ASSET}" "dist/SHA256SUMS.txt" \
               --title "Molly T3Code ${TAG}" \
-              --notes-file release-notes.md
+              --notes-file release-notes.md \
+              $EXTRA_FLAGS
           fi

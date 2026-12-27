@@ -2,21 +2,21 @@
 
 All notable changes to **Molly T3Code（茉莉 T3Code）** are documented in this file.
 
-## v1.0.0 (2026-12-27)
+## v0.1.0 (2026-12-27)
 
 ### Highlights
 - **Native HarmonyOS ArkUI V2 Client for T3 Code Protocol v2**: Built with Stage Model, `@ObservedV2` / `@Trace` / `@Computed`, supporting HarmonyOS NEXT through HarmonyOS 7.0 (API 12–26).
 - **Full Multi-Device Form-Factor Adaptation**:
   - **Phone**: Floating pill bottom navigation + circular `+` action button + warm-mounted zero-rebuild detail overlay.
-  - **Foldable (Mate X / Pura X)**: Expanded two-pane split workspace + 90° tabletop hinge-avoidance split mode + AI holding-hand side-rail ergonomics.
-  - **Tablet / 2-in-1**: Wide multi-pane workspace with docked Diff / Files / Terminal / Preview inspector and side navigation rail.
-- **HarmonyOS 6/7 Native Liquid Glass Composer**: Uses `uiMaterial.ImmersiveMaterial` floating over the message list with dynamic bottom inset avoidance (automatically degrades to `backgroundEffect` frosted glass on API 12–25 and solid surface when Reduce Motion is enabled).
+  - **Foldable (Mate X / Pura X)**: Expanded two-pane split workspace + 90° tabletop hinge-avoidance split mode + AI holding-hand side-rail ergonomics + seamless focus-safe dynamic fold/unfold route handoff.
+  - **10.2" TripleFold / Tablet / 2-in-1**: Wide multi-pane workspace with docked Diff / Files / Terminal / Preview inspector and adaptive expandable side navigation rail.
+- **HarmonyOS 6/7 Native Liquid Glass Composer**: Uses `uiMaterial.ImmersiveMaterial` floating over the message list with dynamic bottom inset avoidance and auto-resnap on dock height growth (automatically degrades to `backgroundEffect` frosted glass on API 12–25 and solid surface when Reduce Motion is enabled).
 - **Zero-Horizontal-Scroll New Agent Thread & Project Creation**:
-  - Create blank managed Git projects (`projects.createNew`), browse and register existing host folders (`filesystem.browse` + `projects.mutate`), clone Git repositories with live progress tracking (`projectClone.start` + `subscribeProjectClones`), or launch instant Scratch threads (`projects.ensureScratch`).
+  - Create blank managed Git projects (`projects.createNew`), browse and register existing host folders (`filesystem.browse` + `projects.mutate` across macOS, Linux & Windows drive/UNC paths), clone Git repositories with live progress tracking (`projectClone.start` + `subscribeProjectClones`), or launch instant Scratch threads (`projects.ensureScratch`).
   - Official 4-tier Permissions control (`Supervised` / `Auto-accept edits` / `Auto` / `Full access`) synced verbatim in Chinese & English with T3 Code desktop and real-time WS streams.
   - Cross-provider 7-level reasoning effort options (`none` / `minimal` / `low` / `medium` / `high` / `xhigh` / `max`) dynamically mapped to each provider's wire option ID (`thought_level` / `effort` / `reasoningEffort` / `variant`).
 - **Local-First Networking & Security**:
-  - RFC 9449 ES256 DPoP authentication, automatic LAN discovery, QR/deep-link pairing, local-first route auto-upgrade, and optional T3 Account OAuth (Google / Apple / GitHub / Microsoft) with T3 Connect cloud fallback.
+  - RFC 9449 ES256 DPoP authentication, automatic LAN discovery (with `%{private}s` Hilog IP redaction), QR/deep-link pairing, local-first route auto-upgrade, and optional T3 Account OAuth (Google / Apple / GitHub / Microsoft) with T3 Connect cloud fallback.
   - Full AppGallery-compliant Privacy Policy gate (`PrivacyDialog` + `docs/privacy-policy.html`) with zero pre-consent network/sensor calls and clean consent withdrawal.
 - **Notifications, Keep-Alive & Diagnostics**:
   - Cross-thread HarmonyOS system notifications + in-app floating alert banner with click-to-jump and anti-spam cold-start baseline.
@@ -24,4 +24,4 @@ All notable changes to **Molly T3Code（茉莉 T3Code）** are documented in thi
   - Editorial Diagnostics Console with runtime status summary, keyword search, level/module filters, sensitive token/PII sanitization, one-tap report export, and 2-step clear confirmation.
 - **Archived Threads & Rich Media**:
   - On-demand archived thread sync (`orchestration.getArchivedShellSnapshot`), real-time archive/unarchive WS synchronization, and detail-page restore banner.
-  - Hardware-smooth image gallery lightbox (`ImageLightbox`) with pinch/double-tap zoom, swipe arbitration, and 13/13 static anti-regression guardrails.
+  - Hardware-smooth image gallery lightbox (`ImageLightbox`) with pinch/double-tap zoom, swipe arbitration, and 14/14 static anti-regression guardrails.
