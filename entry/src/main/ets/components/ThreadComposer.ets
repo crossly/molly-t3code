@@ -344,12 +344,17 @@ export struct ThreadComposer {
     if (!this.insets.usesSplitView) {
       return this.insets.widthVp;
     }
-    const railW = BreakpointSystem.usesSideNav(this.insets.formFactor) ? BreakpointSystem.RAIL_WIDTH : 0;
+    const railW = BreakpointSystem.activeRailWidth(
+      this.insets.formFactor,
+      this.insets.widthVp,
+      this.insets.usesSplitView,
+      this.store.sidebarExpanded
+    );
     const listW = BreakpointSystem.listPaneWidth(this.insets.widthVp);
     const inspW = this.store.inspectorOpen && this.insets.supportsDockedInspector
       ? BreakpointSystem.INSPECTOR_WIDTH_TABLET
       : 0;
-    return Math.max(320, this.insets.widthVp - railW - listW - inspW);
+    return Math.max(240, this.insets.widthVp - railW - listW - inspW);
   }
 
   private showPermissionLabel(mode: RuntimeMode): boolean {

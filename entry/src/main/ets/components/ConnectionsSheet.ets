@@ -603,6 +603,7 @@ export struct ConnectionsSheet {
                         .fontSize(15)
                         .fontColor([ThemeTokens.dangerText(this.store.isDark)])
                         .padding(6)
+                        .hitTestBehavior(HitTestMode.Block)
                         .onClick(() => {
                           this.store.removeEnvironmentRoute(env.id, route.url);
                         })
@@ -623,6 +624,7 @@ export struct ConnectionsSheet {
                         .padding({ left: 10, right: 10, top: 5, bottom: 5 })
                         .borderRadius(99)
                         .backgroundColor(ThemeTokens.groupedCardBg(this.store.isDark))
+                        .hitTestBehavior(HitTestMode.Block)
                         .onClick(() => {
                           this.store.switchEnvironmentRoute(env.id, route.url, false, true);
                         })

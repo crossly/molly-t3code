@@ -4033,8 +4033,11 @@ export class T3AppStore {
    * Works for ANY host directory (inside or outside the active project!).
    */
   async openHostFolderBrowser(hostDirPath: string, subPath: string = ''): Promise<void> {
-    const cleanRoot = hostDirPath.trim().replace(/\/+$/, '') || '/';
-    const cleanSub = subPath.trim().replace(/^\/+|\/+$/g, '');
+    const rawRoot = hostDirPath.trim();
+    const cleanRoot = /^[A-Za-z]:[\\/]?$/.test(rawRoot)
+      ? `${rawRoot.substring(0, 2)}\\`
+      : (rawRoot.replace(/[\\/]+$/, '') || '/');
+    const cleanSub = subPath.trim().replace(/^[\\/]+|[\\/]+$/g, '');
     const seq = ++this.folderBrowserSeq;
 
     this.folderBrowserVisible = true;
@@ -4116,27 +4119,43 @@ export class T3AppStore {
       return;
     }
     if (this.folderBrowserSubPath.length > 0) {
-      const slash = this.folderBrowserSubPath.lastIndexOf('/');
+      const slash = Math.max(this.folderBrowserSubPath.lastIndexOf('/'), this.folderBrowserSubPath.lastIndexOf('\\'));
       const nextSub = slash >= 0 ? this.folderBrowserSubPath.substring(0, slash) : '';
       this.openHostFolderBrowser(this.folderBrowserRootPath, nextSub).catch((_e: Error) => {});
       return;
     }
-    // Navigate to parent directory of rootPath on the host
-    const slash = this.folderBrowserRootPath.lastIndexOf('/');
+    // Navigate to parent directory of rootPath on the host (POSIX & Windows drive-root safe)
+    const root = this.folderBrowserRootPath;
+    if (root === '/' || /^[A-Za-z]:[\\/]?$/.test(root)) {
+      return;
+    }
+    const trimmed = root.replace(/[\\/]+$/, '');
+    const slash = Math.max(trimmed.lastIndexOf('/'), trimmed.lastIndexOf('\\'));
     if (slash > 0) {
-      const parentDir = this.folderBrowserRootPath.substring(0, slash);
+      let parentDir = trimmed.substring(0, slash);
+      if (/^[A-Za-z]:$/.test(parentDir)) {
+        parentDir = `${parentDir}\\`;
+      }
       this.openHostFolderBrowser(parentDir, '').catch((_e: Error) => {});
+    } else if (slash === 0 && trimmed.length > 1) {
+      this.openHostFolderBrowser('/', '').catch((_e: Error) => {});
     }
   }
 
   async openHostFileInBrowser(relativePath: string, customRootPath: string = ''): Promise<void> {
-    const cwd = customRootPath.length > 0 ? customRootPath.replace(/\/+$/, '') : this.folderBrowserRootPath;
-    const cleanRel = relativePath.trim().replace(/^\/+/, '');
+    const rawCwd = customRootPath.length > 0 ? customRootPath.trim() : this.folderBrowserRootPath;
+    const isWinRoot = /^[A-Za-z]:[\\/]?$/.test(rawCwd);
+    const cwd = isWinRoot ? `${rawCwd.substring(0, 2)}\\` : (rawCwd === '/' ? '/' : rawCwd.replace(/[\\/]+$/, ''));
+    const cleanRel = relativePath.trim().replace(/^[\\/]+/, '');
     if (cwd.length === 0 || cleanRel.length === 0) {
       return;
     }
-    const fullHostPath = `${cwd}/${cleanRel}`;
-    const sIdx = cleanRel.lastIndexOf('/');
+    const sep = cwd.indexOf('\\') >= 0 ? '\\' : this.hostPathSeparator();
+    const normalizedRel = sep === '\\' ? cleanRel.replace(/\//g, '\\') : cleanRel;
+    const fullHostPath = (cwd.endsWith('/') || cwd.endsWith('\\'))
+      ? `${cwd}${normalizedRel}`
+      : `${cwd}${sep}${normalizedRel}`;
+    const sIdx = Math.max(cleanRel.lastIndexOf('/'), cleanRel.lastIndexOf('\\'));
     const baseName = sIdx >= 0 ? cleanRel.substring(sIdx + 1) : cleanRel;
 
     // HTML / SVG -> open in native ArkWeb preview!
@@ -4370,19 +4389,23 @@ export class T3AppStore {
       return;
     }
 
-    // 3. Host file paths (`file:///...`, bare `/abs/path`, or relative workspace path)
+    // 3. Host file paths (`file:///...`, bare `/abs/path`, `C:\...`, UNC `\\server\share`, or relative workspace path)
     let hostPath = clean;
     if (hostPath.startsWith('file://')) {
       hostPath = hostPath.substring(7);
       try {
         hostPath = decodeURIComponent(hostPath);
       } catch (_e) {}
+      // Strip leading slash from RFC 8089 Windows file URIs like `file:///C:/Users/foo.ts` -> `C:/Users/foo.ts`
+      if (/^\/[A-Za-z]:[\\/]/.test(hostPath)) {
+        hostPath = hostPath.substring(1);
+      }
     }
     const hashIdx = hostPath.indexOf('#');
     if (hashIdx >= 0) {
       hostPath = hostPath.substring(0, hashIdx);
     }
-    // Strip trailing `:line` or `:line:col` suffix (e.g. `/abs/path/http.ts:42`)
+    // Strip trailing `:line` or `:line:col` suffix (e.g. `/abs/path/http.ts:42` or `C:\proj\a.ts:10:2`)
     hostPath = hostPath.replace(/:\d+(?::\d+)?$/, '');
 
     const tid = threadId.length > 0 ? threadId : this.selectedThreadId;
@@ -4398,10 +4421,15 @@ export class T3AppStore {
     const proj = th !== null ? this.findProjectById(th.projectId) : null;
     const root = th !== null && th.worktreePath.length > 0 ? th.worktreePath : (proj?.path ?? '');
 
-    if (!hostPath.startsWith('/') && root.length > 0) {
-      const cleanRoot = root.endsWith('/') ? root.substring(0, root.length - 1) : root;
-      const cleanRel = hostPath.replace(/^\.\//, '');
-      hostPath = `${cleanRoot}/${cleanRel}`;
+    const isAbsPath = hostPath.startsWith('/') || /^[A-Za-z]:[\\/]/.test(hostPath) || hostPath.startsWith('\\\\');
+    if (!isAbsPath && root.length > 0) {
+      const sep = root.indexOf('\\') >= 0 ? '\\' : this.hostPathSeparator();
+      const cleanRoot = (root === '/' || /^[A-Za-z]:[\\/]$/.test(root)) ? root : root.replace(/[\\/]+$/, '');
+      const cleanRel = hostPath.replace(/^\.[\\/]/, '');
+      const normRel = sep === '\\' ? cleanRel.replace(/\//g, '\\') : cleanRel;
+      hostPath = (cleanRoot.endsWith('/') || cleanRoot.endsWith('\\'))
+        ? `${cleanRoot}${normRel}`
+        : `${cleanRoot}${sep}${normRel}`;
     }
 
     // 3a. Interactive HTML / SVG webpages -> open directly in full-screen native ArkWeb preview!
@@ -4422,10 +4450,12 @@ export class T3AppStore {
     }
 
     // 3c. Host Directories vs Files:
-    // Detect directories (trailing `/`, or basename without file extension like `rhythm-monsters`, `src`, `entry`)
-    const hadTrailingSlash = hostPath.endsWith('/');
-    const trimmedPath = hostPath.replace(/\/+$/, '') || '/';
-    const lastSlash = trimmedPath.lastIndexOf('/');
+    // Detect directories (trailing `/` or `\`, or basename without file extension like `rhythm-monsters`, `src`, `entry`)
+    const hadTrailingSlash = hostPath.endsWith('/') || hostPath.endsWith('\\');
+    const trimmedPath = /^[A-Za-z]:[\\/]?$/.test(hostPath)
+      ? `${hostPath.substring(0, 2)}\\`
+      : (hostPath.replace(/[\\/]+$/, '') || '/');
+    const lastSlash = Math.max(trimmedPath.lastIndexOf('/'), trimmedPath.lastIndexOf('\\'));
     const baseName = lastSlash >= 0 ? trimmedPath.substring(lastSlash + 1) : trimmedPath;
     const dotIdx = baseName.lastIndexOf('.');
     const looksLikeFile = !hadTrailingSlash && dotIdx > 0 && dotIdx < baseName.length - 1 && baseName.length - dotIdx <= 10;
@@ -4437,7 +4467,10 @@ export class T3AppStore {
     }
 
     // Looks like a file -> open directly in native File Reader (works inside OR outside project root!)
-    const parentDir = lastSlash > 0 ? trimmedPath.substring(0, lastSlash) : '/';
+    let parentDir = lastSlash > 0 ? trimmedPath.substring(0, lastSlash) : '/';
+    if (/^[A-Za-z]:$/.test(parentDir)) {
+      parentDir = `${parentDir}\\`;
+    }
     await this.openHostFileInBrowser(baseName, parentDir);
     // Also pre-populate its parent folder entries in background so tapping "↑ 目录" is instant
     if (this.folderBrowserEntries.length === 0 && this.rpcClient !== null && this.rpcClient.isConnected()) {
@@ -6214,19 +6247,30 @@ export class T3AppStore {
         env.label = label;
       }
       const plat = this.obj(envDesc, 'platform');
-      if (this.str(plat, 'os').length > 0) {
-        env.osName = this.str(plat, 'os');
+      let envMetaChanged = false;
+      const nextOs = this.str(plat, 'os');
+      if (nextOs.length > 0) {
+        if (env.osName !== nextOs) {
+          envMetaChanged = true;
+        }
+        env.osName = nextOs;
       }
       if (this.str(plat, 'machine').length > 0) {
         env.machineKind = this.str(plat, 'machine');
       }
       const homeDir = this.str(cfg, 'homeDirectory');
       if (homeDir.length > 0) {
+        if (env.homeDirectory !== homeDir) {
+          envMetaChanged = true;
+        }
         env.homeDirectory = homeDir;
       }
       const hostCwd = this.str(cfg, 'cwd');
       if (hostCwd.length > 0) {
         env.hostCwd = hostCwd;
+      }
+      if (envMetaChanged) {
+        this.settingsStore.saveEnvironments(this.environments, this.activeEnvironmentId);
       }
 
       // Auto-discover direct LAN / Tailscale routes from ServerConfig.directEndpoints
@@ -11228,7 +11272,26 @@ export class T3AppStore {
     const env = this.activeEnvironment();
     if (env !== null) {
       const os = env.osName.trim().toLowerCase();
-      if (os === 'win32' || os === 'windows' || os.startsWith('win') || env.homeDirectory.indexOf('\\') >= 0) {
+      if (
+        os === 'win32' ||
+        os === 'windows' ||
+        os.startsWith('win') ||
+        os.startsWith('mingw') ||
+        os.startsWith('msys') ||
+        os.startsWith('cygwin') ||
+        env.homeDirectory.indexOf('\\') >= 0 ||
+        env.hostCwd.indexOf('\\') >= 0
+      ) {
+        return '\\';
+      }
+      if (os.length > 0) {
+        return '/';
+      }
+    }
+    // Cold-start / offline fallback before server.getConfig returns: inspect cached project paths
+    for (let i = 0; i < this.projects.length; i++) {
+      const p = this.projects[i].path;
+      if (/^[A-Za-z]:\\/.test(p) || p.indexOf('\\') >= 0) {
         return '\\';
       }
     }
@@ -11240,17 +11303,20 @@ export class T3AppStore {
     const env = this.activeEnvironment();
     if (env !== null && env.homeDirectory.length > 0) {
       const cleanHome = env.homeDirectory.replace(/[\\/]+$/, '');
-      return `${cleanHome}${sep}.t3${sep}projects`;
+      const normalizedHome = sep === '\\' ? cleanHome.replace(/\//g, '\\') : cleanHome;
+      return `${normalizedHome}${sep}.t3${sep}projects`;
     }
     for (let i = 0; i < this.projects.length; i++) {
       const p = this.projects[i].path;
       const posixIdx = p.indexOf('/.t3/projects/');
       if (posixIdx > 0) {
-        return p.substring(0, posixIdx + '/.t3/projects'.length);
+        const raw = p.substring(0, posixIdx + '/.t3/projects'.length);
+        return sep === '\\' ? raw.replace(/\//g, '\\') : raw;
       }
       const winIdx = p.indexOf('\\.t3\\projects\\');
       if (winIdx > 0) {
-        return p.substring(0, winIdx + '\\.t3\\projects'.length);
+        const raw = p.substring(0, winIdx + '\\.t3\\projects'.length);
+        return sep === '\\' ? raw : raw.replace(/\\/g, '/');
       }
     }
     return sep === '\\' ? '~\\.t3\\projects' : '~/.t3/projects';

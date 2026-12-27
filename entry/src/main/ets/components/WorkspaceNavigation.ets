@@ -236,13 +236,18 @@ export struct SideWorkspaceRail {
     return items;
   }
 
+  private isSidebarExpandedEffective(): boolean {
+    return this.store.sidebarExpanded &&
+      BreakpointSystem.canExpandSidebar(this.insets.formFactor, this.insets.widthVp, this.insets.usesSplitView);
+  }
+
   private railWidth(): number {
-    if (!this.store.sidebarExpanded) {
-      return BreakpointSystem.RAIL_WIDTH;
-    }
-    return this.insets.formFactor === 'tablet'
-      ? BreakpointSystem.SIDEBAR_WIDTH_TABLET
-      : BreakpointSystem.SIDEBAR_WIDTH_FOLDABLE;
+    return BreakpointSystem.activeRailWidth(
+      this.insets.formFactor,
+      this.insets.widthVp,
+      this.insets.usesSplitView,
+      this.store.sidebarExpanded
+    );
   }
 
   @Builder
@@ -265,7 +270,7 @@ export struct SideWorkspaceRail {
             .offset({ x: 4, y: -2 })
         }
       }
-      if (this.store.sidebarExpanded) {
+      if (this.isSidebarExpandedEffective()) {
         Text(I18n.text(item.zh, item.en))
           .fontSize(14)
           .fontWeight(this.store.activeTab === item.id ? 600 : FontWeight.Regular)
@@ -280,8 +285,8 @@ export struct SideWorkspaceRail {
     }
     .width('100%')
     .height(42)
-    .padding({ left: this.store.sidebarExpanded ? 12 : 0, right: this.store.sidebarExpanded ? 10 : 0 })
-    .justifyContent(this.store.sidebarExpanded ? FlexAlign.Start : FlexAlign.Center)
+    .padding({ left: this.isSidebarExpandedEffective() ? 12 : 0, right: this.isSidebarExpandedEffective() ? 10 : 0 })
+    .justifyContent(this.isSidebarExpandedEffective() ? FlexAlign.Start : FlexAlign.Center)
     .borderRadius(ThemeTokens.RADIUS_SM)
     .backgroundColor(
       this.store.activeTab === item.id
@@ -295,14 +300,14 @@ export struct SideWorkspaceRail {
 
   build() {
     Column({ space: 8 }) {
-      // Minimal monochrome T3 brand trigger (tap to expand/collapse rail)
+      // Minimal monochrome T3 brand trigger (tap to expand/collapse rail when width permits)
       Row({ space: 8 }) {
         Text('T3')
           .fontSize(17)
           .fontWeight(FontWeight.Bolder)
           .letterSpacing(-0.6)
           .fontColor(ThemeTokens.textPrimary(this.store.isDark))
-        if (this.store.sidebarExpanded) {
+        if (this.isSidebarExpandedEffective()) {
           Text('Code')
             .fontSize(17)
             .fontWeight(FontWeight.Regular)
@@ -312,9 +317,13 @@ export struct SideWorkspaceRail {
       }
       .width('100%')
       .height(36)
-      .padding({ left: this.store.sidebarExpanded ? 10 : 0 })
-      .justifyContent(this.store.sidebarExpanded ? FlexAlign.Start : FlexAlign.Center)
+      .padding({ left: this.isSidebarExpandedEffective() ? 10 : 0 })
+      .justifyContent(this.isSidebarExpandedEffective() ? FlexAlign.Start : FlexAlign.Center)
       .onClick(() => {
+        if (!BreakpointSystem.canExpandSidebar(this.insets.formFactor, this.insets.widthVp, this.insets.usesSplitView)) {
+          this.store.sidebarExpanded = false;
+          return;
+        }
         MotionTokens.animateSmooth(this.store.settings.reduceMotion, () => {
           this.store.sidebarExpanded = !this.store.sidebarExpanded;
         });
@@ -325,14 +334,14 @@ export struct SideWorkspaceRail {
         SymbolGlyph($r('sys.symbol.plus'))
           .fontSize(18)
           .fontColor(['#FFFFFF'])
-        if (this.store.sidebarExpanded) {
+        if (this.isSidebarExpandedEffective()) {
           Text(I18n.text('新建会话', 'New thread'))
             .fontSize(13.5)
             .fontWeight(600)
             .fontColor('#FFFFFF')
         }
       }
-      .width(this.store.sidebarExpanded ? '100%' : 44)
+      .width(this.isSidebarExpandedEffective() ? '100%' : 44)
       .height(44)
       .justifyContent(FlexAlign.Center)
       .borderRadius(14)
@@ -346,7 +355,7 @@ export struct SideWorkspaceRail {
         Column({ space: 3 }) {
           ForEach(this.railTabs(), (item: NavTabMeta) => {
             this.railItem(item)
-          }, (item: NavTabMeta) => `rail_${item.id}_${item.badgeCount}_${this.store.sidebarExpanded}_${this.store.language}`)
+          }, (item: NavTabMeta) => `rail_${item.id}_${item.badgeCount}_${this.isSidebarExpandedEffective()}_${this.store.language}`)
         }
         .width('100%')
       }
@@ -367,7 +376,7 @@ export struct SideWorkspaceRail {
               ? ThemeTokens.successText(this.store.isDark)
               : ThemeTokens.warningText(this.store.isDark)
           )
-        if (this.store.sidebarExpanded) {
+        if (this.isSidebarExpandedEffective()) {
           Text(this.store.activeEnvironment()?.label ?? 'Offline')
             .fontSize(12)
             .fontColor(ThemeTokens.textSecondary(this.store.isDark))
@@ -378,8 +387,8 @@ export struct SideWorkspaceRail {
       }
       .width('100%')
       .height(36)
-      .padding({ left: this.store.sidebarExpanded ? 12 : 0, right: this.store.sidebarExpanded ? 10 : 0 })
-      .justifyContent(this.store.sidebarExpanded ? FlexAlign.Start : FlexAlign.Center)
+      .padding({ left: this.isSidebarExpandedEffective() ? 12 : 0, right: this.isSidebarExpandedEffective() ? 10 : 0 })
+      .justifyContent(this.isSidebarExpandedEffective() ? FlexAlign.Start : FlexAlign.Center)
       .borderRadius(ThemeTokens.RADIUS_SM)
       .onClick(() => {
         this.store.showConnectionsSheet = true;

@@ -36,17 +36,54 @@ import { UsageView, WorkflowsView } from './WorkflowsUsageView';
 @ComponentV2
 struct Index {
   private store: T3AppStore = T3AppStore.instance();
-  private insets: WindowInsets = WindowInsets.connect();
+  @Local insets: WindowInsets = WindowInsets.connect();
   // Persistent warm ThreadDetailView mount flag: pre-warms idle after cold boot so
   // Exit -> List (<1ms) and List -> Re-Enter (<0.5ms) perform ZERO component construction/teardown!
   @Local threadDetailWarmMounted: boolean = false;
   private detailPrewarmTimer: number = -1;
+  private lastUsesSplitView: boolean = false;
+  private lastSupportsDockedInspector: boolean = false;
 
   aboutToAppear(): void {
+    this.store.isSplitViewport = this.insets.usesSplitView;
+    this.lastUsesSplitView = this.insets.usesSplitView;
+    this.lastSupportsDockedInspector = this.insets.supportsDockedInspector;
     this.detailPrewarmTimer = setTimeout(() => {
       this.detailPrewarmTimer = -1;
       this.threadDetailWarmMounted = true;
     }, 320);
+  }
+
+  @Monitor('insets.usesSplitView', 'insets.supportsDockedInspector')
+  onViewportLayoutChanged(): void {
+    const prevSplit = this.lastUsesSplitView;
+    const nextSplit = this.insets.usesSplitView;
+    const prevDocked = this.lastSupportsDockedInspector;
+    const nextDocked = this.insets.supportsDockedInspector;
+
+    this.store.isSplitViewport = nextSplit;
+    this.lastUsesSplitView = nextSplit;
+    this.lastSupportsDockedInspector = nextDocked;
+
+    // Foldable closed (split -> compact): release TextArea focus BEFORE branch swap to avoid IMF crash,
+    // and preserve active detail view on the outer screen instead of kicking user back to the list!
+    if (prevSplit && !nextSplit) {
+      this.clearFocusSafely();
+      const hasActiveDetail =
+        (this.store.activeTab === 'threads' && this.store.selectedThreadId.length > 0) ||
+        (this.store.activeTab === 'pullRequests' && this.store.selectedPrId.length > 0) ||
+        (this.store.activeTab === 'issues' && this.store.selectedIssueId.length > 0);
+      if (hasActiveDetail) {
+        this.store.mobileDetailOpen = true;
+      }
+    }
+
+    // Folding from >=1060vp (docked inspector) to <1060vp: auto-dismiss docked inspector instead of
+    // ambushing the user with a sudden fullscreen modal sheet.
+    if (prevDocked && !nextDocked && this.store.inspectorOpen) {
+      this.clearFocusSafely();
+      this.store.closeInspector();
+    }
   }
 
   aboutToDisappear(): void {
@@ -166,23 +203,26 @@ struct Index {
   }
 
   private isCompactDetailOverlayActive(): boolean {
-    return this.store.mobileDetailOpen &&
+    return !this.insets.usesSplitView &&
+      this.store.mobileDetailOpen &&
       (this.store.activeTab === 'threads' ||
         this.store.activeTab === 'pullRequests' ||
         this.store.activeTab === 'issues');
   }
 
   private isCompactThreadDetailActive(): boolean {
-    return this.store.mobileDetailOpen && this.store.activeTab === 'threads';
+    return !this.insets.usesSplitView &&
+      this.store.mobileDetailOpen &&
+      this.store.activeTab === 'threads';
   }
 
   private isCompactPrOrIssueDetailActive(): boolean {
-    return this.store.mobileDetailOpen &&
+    return !this.insets.usesSplitView &&
+      this.store.mobileDetailOpen &&
       (this.store.activeTab === 'pullRequests' || this.store.activeTab === 'issues');
   }
 
   private usesMasterDetailForActiveTab(): boolean {
-    this.store.isSplitViewport = this.insets.usesSplitView;
     return this.insets.usesSplitView &&
       (this.store.activeTab === 'threads' ||
         this.store.activeTab === 'pullRequests' ||
@@ -397,12 +437,11 @@ struct Index {
 
       // Modal Inspector Sheet (Phone / WidePhone / Foldable < 1060vp)
       if (this.store.inspectorOpen && !this.insets.supportsDockedInspector) {
-        Column() {
-          Blank()
-            .layoutWeight(1)
-            .onClick(() => {
-              this.store.closeInspector();
-            })
+        Stack({ alignContent: Alignment.Bottom }) {
+          this.modalBackdrop(() => {
+            this.clearFocusSafely();
+            this.store.closeInspector();
+          })
           Column() {
             InspectorPanel({ store: this.store, isDocked: false })
           }
@@ -416,7 +455,6 @@ struct Index {
         }
         .width('100%')
         .height('100%')
-        .backgroundColor(ThemeTokens.modalBackdropColor(this.store.isDark))
       }
 
       // T3 Account & T3 Connect Bottom Sheet (Phone) / Centered Modal (Wide >= 680vp)
@@ -429,10 +467,10 @@ struct Index {
           Column() {
             T3AccountSheet({ store: this.store, insets: this.insets })
           }
-          .width('100%')
-          .constraintSize({ maxWidth: this.insets.widthVp >= 680 ? 560 : '100%' })
+          .width(this.insets.widthVp >= 680 ? 'calc(100% - 40vp)' : '100%')
+          .constraintSize({ maxWidth: this.insets.widthVp >= 680 ? 520 : '100%' })
           .alignItems(HorizontalAlign.Center)
-          .padding(this.insets.widthVp >= 680 ? 20 : 0)
+          .margin(this.insets.widthVp >= 680 ? 20 : 0)
         }
         .width('100%')
         .height('100%')
@@ -448,10 +486,10 @@ struct Index {
           Column() {
             ConnectionsSheet({ store: this.store, insets: this.insets })
           }
-          .width('100%')
-          .constraintSize({ maxWidth: this.insets.widthVp >= 680 ? 560 : '100%' })
+          .width(this.insets.widthVp >= 680 ? 'calc(100% - 40vp)' : '100%')
+          .constraintSize({ maxWidth: this.insets.widthVp >= 680 ? 520 : '100%' })
           .alignItems(HorizontalAlign.Center)
-          .padding(this.insets.widthVp >= 680 ? 20 : 0)
+          .margin(this.insets.widthVp >= 680 ? 20 : 0)
         }
         .width('100%')
         .height('100%')
@@ -467,10 +505,10 @@ struct Index {
           Column() {
             NewThreadSheet({ store: this.store, insets: this.insets })
           }
-          .width('100%')
-          .constraintSize({ maxWidth: this.insets.widthVp >= 680 ? 620 : '100%' })
+          .width(this.insets.widthVp >= 680 ? 'calc(100% - 40vp)' : '100%')
+          .constraintSize({ maxWidth: this.insets.widthVp >= 680 ? 580 : '100%' })
           .alignItems(HorizontalAlign.Center)
-          .padding(this.insets.widthVp >= 680 ? 20 : 0)
+          .margin(this.insets.widthVp >= 680 ? 20 : 0)
         }
         .width('100%')
         .height('100%')
@@ -486,10 +524,10 @@ struct Index {
           Column() {
             ModelPickerSheet({ store: this.store, insets: this.insets })
           }
-          .width('100%')
-          .constraintSize({ maxWidth: this.insets.usesSplitView ? 544 : '100%' })
+          .width('calc(100% - 24vp)')
+          .constraintSize({ maxWidth: 520 })
           .alignItems(HorizontalAlign.Center)
-          .padding({
+          .margin({
             left: 12,
             right: 12,
             top: 12,
@@ -509,9 +547,9 @@ struct Index {
           Column() {
             QueueSheet({ store: this.store })
           }
-          .width('100%')
-          .constraintSize({ maxWidth: 512 })
-          .padding(16)
+          .width('calc(100% - 32vp)')
+          .constraintSize({ maxWidth: 480 })
+          .margin(16)
         }
         .width('100%')
         .height('100%')
@@ -527,10 +565,10 @@ struct Index {
           Column() {
             DiagnosticsSheet({ store: this.store, insets: this.insets })
           }
-          .width('100%')
-          .constraintSize({ maxWidth: this.insets.widthVp >= 680 ? 620 : '100%' })
+          .width(this.insets.widthVp >= 680 ? 'calc(100% - 40vp)' : '100%')
+          .constraintSize({ maxWidth: this.insets.widthVp >= 680 ? 580 : '100%' })
           .alignItems(HorizontalAlign.Center)
-          .padding(this.insets.widthVp >= 680 ? 20 : 0)
+          .margin(this.insets.widthVp >= 680 ? 20 : 0)
         }
         .width('100%')
         .height('100%')
@@ -737,6 +775,7 @@ struct Index {
           .borderRadius(99)
           .justifyContent(FlexAlign.Center)
           .flexShrink(0)
+          .hitTestBehavior(HitTestMode.Block)
           .onClick(() => {
             this.store.dismissInAppNotification();
           })

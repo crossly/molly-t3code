@@ -53,6 +53,8 @@ interface SavedEnvDto {
   connectionMethod: ConnectionMethod;
   enabled?: boolean;
   prRouting?: PrRoutingMode;
+  osName?: string;
+  homeDirectory?: string;
   routes?: SavedRouteDto[];
 }
 
@@ -240,6 +242,8 @@ export class SettingsStore {
             env.connectionMethod = dto.connectionMethod || 'lan';
             env.enabled = dto.enabled !== false;
             env.prRouting = dto.prRouting || 'read_and_act';
+            env.osName = dto.osName || '';
+            env.homeDirectory = dto.homeDirectory || '';
             if (Array.isArray(dto.routes) && dto.routes.length > 0) {
               const restoredRoutes: EnvironmentRoute[] = [];
               for (let r = 0; r < dto.routes.length; r++) {
@@ -301,6 +305,8 @@ export class SettingsStore {
           connectionMethod: envs[i].connectionMethod,
           enabled: envs[i].enabled,
           prRouting: envs[i].prRouting,
+          osName: envs[i].osName,
+          homeDirectory: envs[i].homeDirectory,
           routes: savedRoutes
         });
       }

@@ -101,18 +101,54 @@ mustMatch(
 );
 
 // 13. Index.ets modal wrapper Columns MUST NOT set HitTestMode.Block (in ArkUI, Block disables ALL descendant hits!)
-mustNotMatch(
-  indexSrc,
-  'HitTestMode.Block on modal wrapper Column in Index.ets (blocks all buttons/inputs inside sheet!)',
-  /(?:T3AccountSheet|ConnectionsSheet|NewThreadSheet|ModelPickerSheet|QueueSheet|DiagnosticsSheet)\([\s\S]{0,420}\.hitTestBehavior\(HitTestMode\.Block\)/
-);
+const indexCodeOnly = indexSrc.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+const modalNames = [
+  'InspectorPanel',
+  'T3AccountSheet',
+  'ConnectionsSheet',
+  'NewThreadSheet',
+  'ModelPickerSheet',
+  'QueueSheet',
+  'DiagnosticsSheet',
+  'SubagentsSheet',
+  'PrivacyDialog'
+];
+for (const name of modalNames) {
+  const idx = indexCodeOnly.indexOf(`${name}(`);
+  if (idx >= 0) {
+    // Inspect the modal block up to the next top-level sibling `if (this.store.` or `build()` end
+    const tail = indexCodeOnly.slice(idx);
+    const nextIf = tail.search(/\n\s*if\s*\(this\.store\./);
+    const block = nextIf > 0 ? tail.slice(0, nextIf) : tail.slice(0, 1200);
+    if (/\.hitTestBehavior\(\s*HitTestMode\.Block\s*\)/.test(block)) {
+      failures.push(`Forbidden HitTestMode.Block inside ${name} modal wrapper in Index.ets`);
+    }
+  }
+}
 
-// 14. Index.ets compact branch MUST guard inner sideRail with !this.showSplitSideRail() so Settings/Usage never mount double rails on Foldable/Tablet
-mustMatch(
-  indexSrc,
-  'Index.ets guards compact inner SideWorkspaceRail with !this.showSplitSideRail()',
-  /BreakpointSystem\.usesSideNav\(this\.insets\.formFactor\)\s*&&\s*!this\.showSplitSideRail\(\)\s*&&\s*this\.insets\.sideNavEdge\s*===\s*'left'/
-);
+// 14. Index.ets workspaceStage() compact branch MUST guard BOTH left & right sideRail() mounts with !this.showSplitSideRail()
+const stageStart = indexCodeOnly.indexOf('private workspaceStage()');
+const stageEnd = indexCodeOnly.indexOf('private sideRail()', stageStart);
+if (stageStart < 0 || stageEnd <= stageStart) {
+  failures.push('Could not locate workspaceStage() body in Index.ets');
+} else {
+  const stageBody = indexCodeOnly.slice(stageStart, stageEnd);
+  const railCalls = (stageBody.match(/this\.sideRail\(\)/g) || []).length;
+  const guardCalls = (stageBody.match(/!this\.showSplitSideRail\(\)/g) || []).length;
+  if (railCalls !== 2 || guardCalls !== 2) {
+    failures.push(`Expected 2 guarded sideRail() mounts in workspaceStage() (left & right), found railCalls=${railCalls}, guards=${guardCalls}`);
+  }
+  mustMatch(
+    stageBody,
+    'Index.ets workspaceStage() guards left-hand SideWorkspaceRail with !this.showSplitSideRail()',
+    /if\s*\([^\n]*!this\.showSplitSideRail\(\)[^\n]*===\s*'left'[^\n]*\)\s*\{\s*this\.sideRail\(\)/
+  );
+  mustMatch(
+    stageBody,
+    'Index.ets workspaceStage() guards right-hand SideWorkspaceRail with !this.showSplitSideRail()',
+    /if\s*\([^\n]*!this\.showSplitSideRail\(\)[^\n]*!==\s*'left'[^\n]*\)\s*\{\s*this\.sideRail\(\)/
+  );
+}
 
 if (failures.length > 0) {
   console.error('Anti-regression check FAILED:');
@@ -122,4 +158,4 @@ if (failures.length > 0) {
   process.exit(1);
 }
 
-console.log('Anti-regression invariants PASSED (14/14 checks).');
+console.log('Anti-regression invariants PASSED (14/14 checks, comment-stripped & dual-edge verified).');

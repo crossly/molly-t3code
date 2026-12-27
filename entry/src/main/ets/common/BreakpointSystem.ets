@@ -72,6 +72,38 @@ export class BreakpointSystem {
     return widthVp >= 1060;
   }
 
+  /**
+   * True when the window is wide enough to safely expand the Navigation Rail into a full text Sidebar
+   * without starving the detail/chat pane (prevents <240vp squeeze on Pura X widePhone or narrow foldables).
+   */
+  static canExpandSidebar(ff: LayoutFormFactor, widthVp: number, usesSplit: boolean): boolean {
+    if (!BreakpointSystem.usesSideNav(ff)) {
+      return false;
+    }
+    return usesSplit ? widthVp >= 840 : widthVp >= 600;
+  }
+
+  /**
+   * Single source of truth for the live width of SideWorkspaceRail, shared between
+   * SideWorkspaceRail and ThreadComposer.composerPaneWidthVp().
+   */
+  static activeRailWidth(
+    ff: LayoutFormFactor,
+    widthVp: number,
+    usesSplit: boolean,
+    sidebarExpanded: boolean
+  ): number {
+    if (!BreakpointSystem.usesSideNav(ff)) {
+      return 0;
+    }
+    if (!sidebarExpanded || !BreakpointSystem.canExpandSidebar(ff, widthVp, usesSplit)) {
+      return BreakpointSystem.RAIL_WIDTH;
+    }
+    return ff === 'tablet'
+      ? BreakpointSystem.SIDEBAR_WIDTH_TABLET
+      : BreakpointSystem.SIDEBAR_WIDTH_FOLDABLE;
+  }
+
   static listPaneWidth(widthVp: number): number {
     if (widthVp >= 1060) {
       return BreakpointSystem.LIST_PANE_WIDTH_TABLET;

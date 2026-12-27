@@ -188,7 +188,7 @@ export class LanDiscovery {
       if (parts.length === 4) {
         const prefix = `${parts[0]}.${parts[1]}.${parts[2]}`;
         const selfOctet = parseInt(parts[3], 10);
-        hilog.info(DOMAIN, TAG, 'Scanning LAN subnet %{public}s.1-254:%{public}d (self=%{public}s)', prefix, port, myIp);
+        hilog.info(DOMAIN, TAG, 'Scanning LAN subnet %{private}s.1-254:%{public}d (self=%{private}s)', prefix, port, myIp);
 
         const subnetUrls: string[] = [];
         for (let octet = 1; octet <= 254; octet++) {

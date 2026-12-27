@@ -53,7 +53,7 @@ export struct SubagentsSheet {
       Column()
         .width('100%')
         .height('100%')
-        .backgroundColor(this.store.isDark ? '#78000000' : '#4D000000')
+        .backgroundColor(ThemeTokens.modalBackdropColor(this.store.isDark))
         .onClick(() => {
           this.onClose();
         })

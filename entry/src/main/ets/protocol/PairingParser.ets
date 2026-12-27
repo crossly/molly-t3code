@@ -2,7 +2,7 @@
  * HarmonyOS port of T3 Code Mobile pairing URL & QR payload parser.
  * Supports:
  * - https://host/#token=<code>
- * - http://192.168.1.50:3773/#token=<code>
+ * - http://192.168.1.100:3773/#token=<code>
  * - https://host/?token=<code>
  * - t3code://connections/new?pairingUrl=<encoded>
  * - molly-t3://pair?pairingUrl=<encoded>

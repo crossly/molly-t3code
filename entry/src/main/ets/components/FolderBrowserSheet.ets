@@ -33,21 +33,31 @@ export struct FolderBrowserSheet {
   private fullDisplayPath(): string {
     const root = this.store.folderBrowserRootPath;
     const sub = this.store.folderBrowserSubPath;
+    const sep = root.indexOf('\\') >= 0 ? '\\' : this.store.hostPathSeparator();
+    const cleanRoot = (root === '/' || /^[A-Za-z]:[\\/]$/.test(root)) ? root : root.replace(/[\\/]+$/, '');
+    const join = (tail: string): string => {
+      const normalizedTail = sep === '\\' ? tail.replace(/\//g, '\\') : tail;
+      if (cleanRoot.endsWith('/') || cleanRoot.endsWith('\\')) {
+        return `${cleanRoot}${normalizedTail}`;
+      }
+      return `${cleanRoot}${sep}${normalizedTail}`;
+    };
     if (this.store.folderBrowserPreviewFile.length > 0) {
-      return `${root}/${this.store.folderBrowserPreviewFile}`;
+      return join(this.store.folderBrowserPreviewFile);
     }
-    return sub.length > 0 ? `${root}/${sub}` : root;
+    return sub.length > 0 ? join(sub) : root;
   }
 
   private headerTitle(): string {
     if (this.store.folderBrowserPreviewFile.length > 0) {
       const f = this.store.folderBrowserPreviewFile;
-      const slash = f.lastIndexOf('/');
+      const slash = Math.max(f.lastIndexOf('/'), f.lastIndexOf('\\'));
       return slash >= 0 ? f.substring(slash + 1) : f;
     }
     const p = this.fullDisplayPath();
-    const slash = p.lastIndexOf('/');
-    return slash >= 0 && slash < p.length - 1 ? p.substring(slash + 1) : p;
+    const trimmed = (p === '/' || /^[A-Za-z]:[\\/]$/.test(p)) ? p : p.replace(/[\\/]+$/, '');
+    const slash = Math.max(trimmed.lastIndexOf('/'), trimmed.lastIndexOf('\\'));
+    return slash >= 0 && slash < trimmed.length - 1 ? trimmed.substring(slash + 1) : trimmed;
   }
 
   private fileLang(path: string): string {

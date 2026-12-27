@@ -1519,7 +1519,7 @@ export struct T3AccountSheet {
                           .onClick(() => {
                             const raw = this.manualLanInput.trim();
                             if (raw.length === 0 || raw.endsWith('.')) {
-                              this.store.showToast(I18n.text('请输入完整的局域网地址，例如 192.168.1.45:3773', 'Enter a complete LAN address, e.g. 192.168.1.45:3773'), true);
+                              this.store.showToast(I18n.text('请输入完整的局域网地址，例如 192.168.1.100:3773', 'Enter a complete LAN address, e.g. 192.168.1.100:3773'), true);
                               return;
                             }
                             this.store.connectToRelayEnvironment(rec, raw);

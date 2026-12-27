@@ -28,7 +28,8 @@ export struct ThreadDetailView {
   @Local showScrollToBottom: boolean = false;
   @Local unreadNewCount: number = 0;
   @Local hasNewStreamBelow: boolean = false;
-  @Local floatingDockHeightVp: number = 104;
+  @Local floatingDockHeightVp: number = 128;
+  private lastFloatingDockHeightVp: number = 128;
 
   private listScroller: Scroller = new Scroller();
   private isDestroyed: boolean = false;
@@ -52,6 +53,9 @@ export struct ThreadDetailView {
 
   aboutToAppear(): void {
     this.isDestroyed = false;
+    const estimatedDockH = Math.round(103 + Math.max(8, this.insets.navBarVp + 2));
+    this.floatingDockHeightVp = estimatedDockH;
+    this.lastFloatingDockHeightVp = estimatedDockH;
     this.syncInitialBaseline();
   }
 
@@ -135,6 +139,21 @@ export struct ThreadDetailView {
       this.scheduleBottomSnap(true);
     } else {
       this.needsInitialBottomSnap = true;
+    }
+  }
+
+  @Monitor('floatingDockHeightVp')
+  onFloatingDockHeightChanged(): void {
+    if (this.isDestroyed) {
+      return;
+    }
+    const prev = this.lastFloatingDockHeightVp;
+    const next = this.floatingDockHeightVp;
+    this.lastFloatingDockHeightVp = next;
+    // When composer grows (initial real measure, PendingRequestDock, multiline draft, attachment bar),
+    // ArkUI List expands contentEndOffset without moving scrollOffset; re-snap cleanly if pinned at bottom.
+    if (next > prev && this.isActive && this.pinnedToBottom && !this.localScrollingActive && this.store.currentMessages.length > 0) {
+      this.scheduleStreamingBottomNudge();
     }
   }
 
@@ -967,7 +986,7 @@ export struct ThreadDetailView {
         .width('100%')
         .height('100%')
         .padding({ left: 10, right: 10, top: 8 })
-        .contentEndOffset(this.hoverSplitActive() ? 14 : (this.floatingDockHeightVp + 10))
+        .contentEndOffset(this.hoverSplitActive() ? 14 : (this.floatingDockHeightVp + 22))
         .cachedCount(4)
         .edgeEffect(EdgeEffect.Spring)
         .scrollBar(BarState.Auto)
@@ -1279,7 +1298,7 @@ export struct ThreadDetailView {
   }
 
   private floatingOverlayBottomVp(): number {
-    return this.hoverSplitActive() ? 12 : (this.floatingDockHeightVp + 10);
+    return this.hoverSplitActive() ? 12 : (this.floatingDockHeightVp + 14);
   }
 
   @Builder
