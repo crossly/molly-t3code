@@ -1,4 +1,22 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#9333ea"/>
-  <text x="32" y="32" dy="0.35em" text-anchor="middle" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="26" font-weight="600" fill="#ffffff">TH</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="128" y2="128" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#484688"/>
+      <stop offset="55%" stop-color="#2F2E66"/>
+      <stop offset="100%" stop-color="#19193A"/>
+    </linearGradient>
+    <linearGradient id="leaf" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#76C043"/>
+      <stop offset="100%" stop-color="#3E8A2E"/>
+    </linearGradient>
+    <linearGradient id="porcelain" x1="20" y1="20" x2="108" y2="108" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFDF9"/>
+      <stop offset="100%" stop-color="#EAE5DC"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="28" fill="url(#bg)"/>
+  <path d="M76 42 C84 28, 98 24, 102 28 C99 42, 88 50, 74 48 Z" fill="url(#leaf)"/>
+  <path d="M52 84 C36 82, 26 70, 28 58 C40 62, 50 70, 54 84 Z" fill="url(#leaf)"/>
+  <path d="M26 38 C32 30, 56 32, 74 30 C77 30, 78 36, 72 38 C64 40, 58 40, 54 41 L54 90 C54 95, 58 96, 58 98 C52 100, 40 100, 38 96 C41 94, 44 92, 44 88 L44 41 C37 41, 32 44, 29 48 C25 46, 24 41, 26 38 Z" fill="url(#porcelain)"/>
+  <path d="M68 48 C76 40, 96 42, 97 56 C98 64, 91 69, 83 70 C94 72, 100 79, 98 89 C96 101, 74 104, 65 94 C62 90, 64 83, 70 84 C74 85, 76 92, 82 92 C88 92, 89 84, 86 79 C83 75, 76 75, 73 74 C70 73, 70 67, 75 66 C82 65, 87 61, 86 56 C85 51, 78 50, 74 53 C71 55, 67 53, 68 48 Z" fill="url(#porcelain)"/>
 </svg>

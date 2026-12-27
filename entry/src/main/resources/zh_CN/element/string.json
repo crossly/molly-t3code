@@ -1,0 +1,20 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "茉莉 T3Code 鸿蒙原生入口模块"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "面向鸿蒙全形态设备的 T3 Code 原生客户端"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "茉莉 T3Code"
+    },
+    {
+      "name": "mic_permission_reason",
+      "value": "用于在对话输入框中通过语音口述消息内容"
+    }
+  ]
+}

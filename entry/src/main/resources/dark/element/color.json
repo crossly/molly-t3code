@@ -1,0 +1,40 @@
+{
+  "color": [
+    {
+      "name": "start_window_background",
+      "value": "#0A0A0A"
+    },
+    {
+      "name": "surface_page",
+      "value": "#0A0A0A"
+    },
+    {
+      "name": "surface_card",
+      "value": "#111111"
+    },
+    {
+      "name": "surface_grouped",
+      "value": "#1A1B1B"
+    },
+    {
+      "name": "surface_glass",
+      "value": "#AD141418"
+    },
+    {
+      "name": "text_primary",
+      "value": "#F5F5F5"
+    },
+    {
+      "name": "text_secondary",
+      "value": "#838383"
+    },
+    {
+      "name": "accent_primary",
+      "value": "#6366F1"
+    },
+    {
+      "name": "divider_subtle",
+      "value": "#191919"
+    }
+  ]
+}

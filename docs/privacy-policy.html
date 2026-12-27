@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>茉莉 T3Code（Molly T3Code）隐私声明 / Privacy Policy</title>
+<style>
+  :root {
+    --bg: #fcfcfc;
+    --card: #ffffff;
+    --text: #18181b;
+    --sub: #52525b;
+    --accent: #1b4ed8;
+    --accent-soft: rgba(27, 78, 216, 0.10);
+    --border: rgba(24, 24, 27, 0.09);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0a0a0a;
+      --card: #111111;
+      --text: #f5f5f5;
+      --sub: #a1a1aa;
+      --accent: #4b7cf3;
+      --accent-soft: rgba(52, 107, 241, 0.18);
+      --border: rgba(255, 255, 255, 0.10);
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 28px 16px 64px;
+    font-family: -apple-system, BlinkMacSystemFont, "HarmonyOS Sans", "SF Pro Text", "PingFang SC", "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.68;
+  }
+  .wrap { max-width: 780px; margin: 0 auto; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 28px 26px;
+    box-shadow: 0 10px 32px rgba(0, 0, 0, 0.06);
+  }
+  .top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+  h1 { font-size: 23px; margin: 0; letter-spacing: -0.3px; }
+  .meta { font-size: 13px; color: var(--sub); margin: 6px 0 0; }
+  .lang-btn {
+    border: 1px solid var(--border);
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-weight: 600;
+    font-size: 13px;
+    padding: 7px 14px;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+  h2 { font-size: 16.5px; margin: 22px 0 8px; color: var(--text); }
+  p, li { font-size: 14.5px; color: var(--sub); margin: 6px 0; }
+  ul { padding-left: 20px; margin: 6px 0; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.92em; }
+  .pill {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-size: 12px;
+    font-weight: 600;
+    margin-right: 6px;
+  }
+  .hidden { display: none; }
+  footer { margin-top: 22px; text-align: center; font-size: 12.5px; color: var(--sub); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <div class="top">
+      <div>
+        <h1 id="title-zh">茉莉 T3Code（Molly T3Code）隐私声明</h1>
+        <h1 id="title-en" class="hidden">Molly T3Code Privacy Policy</h1>
+        <p class="meta">Package: <code>dev.mollystudio.t3code</code> · Developer: Ricky · Effective &amp; Updated: 2026-12-27</p>
+      </div>
+      <button class="lang-btn" id="toggle-lang" type="button">English / 中文</button>
+    </div>
+
+    <div id="content-zh">
+      <p><span class="pill">本地优先</span><span class="pill">直连个人主机</span><span class="pill">零追踪 SDK</span></p>
+      <p>茉莉 T3Code（Molly T3Code，包名 <code>dev.mollystudio.t3code</code>）由开发者 <strong>Ricky</strong> 维护，是一款面向 HarmonyOS 全形态设备的原生 T3 Code 客户端。我们高度重视您的隐私：本应用不设开发者自建内容云数据库，不接入任何第三方广告、统计分析、行为追踪或崩溃上报 SDK。</p>
+
+      <h2>1. 本地优先存储与主机直连</h2>
+      <p>您的会话消息、代码差异、终端输出及文件浏览数据均直接与您自行配对连接的 T3 Code 主机通信。应用偏好设置、已保存主机列表、配对令牌、草稿与离线缓存均保存在您本机 HarmonyOS 应用私有沙盒内，绝不会上传至开发者服务器。</p>
+
+      <h2>2. 同意前零联网与网络权限说明</h2>
+      <p>在您首次启动点击<strong>「同意并继续」</strong>之前，本应用不会发起局域网主机发现、不会连接任何远程主机，也不会启动后台任务或传感器监听。同意后，应用仅在您主动操作或已启用同步时使用网络权限（<code>INTERNET</code>、<code>GET_NETWORK_INFO</code>）连接您指定的主机或中继服务。</p>
+
+      <h2>3. 可选的 T3 账号与云端中继服务</h2>
+      <p>您完全可以在不登录任何账号的情况下，通过局域网或 Tailscale 直连自己的电脑主机。仅当您主动登录 T3 账号以使用 T3 Connect 云端主机同步与外网中继回退时：</p>
+      <ul>
+        <li>应用会通过 Clerk 身份认证服务（<code>clerk.t3.codes</code>）以及您主动选择的第三方登录渠道（Google、Apple、GitHub、Microsoft）完成授权；</li>
+        <li>应用在您的设备本地生成用于 RFC 9449 DPoP 安全握手的非对称密钥对，并将必要的账号资料（昵称、邮箱、头像 URL 与会话令牌）保存在本地沙盒中；</li>
+        <li>您可随时在「T3 账号 → 退出 T3 账号」中退出登录，应用将立即清除本地会话令牌与内嵌网页 Cookie。</li>
+      </ul>
+
+      <h2>4. 权限与端侧功能使用清单</h2>
+      <ul>
+        <li><strong>网络权限（<code>INTERNET</code>、<code>GET_NETWORK_INFO</code>）：</strong>用于连接您配置的主机、检测网络切换与局域网发现。</li>
+        <li><strong>麦克风权限（<code>MICROPHONE</code>）：</strong>默认不申请；仅在您主动点击输入框语音按钮时请求授权，通过鸿蒙系统语音识别（CoreSpeechKit）实时转文字填入输入框，应用不保存也不上传原始录音文件。</li>
+        <li><strong>图片与文件附件：</strong>采用鸿蒙系统零权限选择器（<code>PhotoViewPicker</code> / <code>DocumentViewPicker</code>），仅读取您明确勾选的图片或文件并发送至您连接的主机。</li>
+        <li><strong>后台运行与通知（<code>KEEP_BACKGROUND_RUNNING</code>）：</strong>仅在您主动开启通知提醒与「后台任务保活」开关时，向系统申请数据传输长时任务，用于在后台维持主机 WebSocket 连接并推送任务完成或审批提醒。</li>
+        <li><strong>智感握持手势（<code>DETECT_GESTURE</code>）：</strong>仅在您开启单手智感适配时，于设备端侧实时识别左右手握持姿态以调整按钮与侧栏方向，绝不记录或上传传感器数据。</li>
+      </ul>
+
+      <h2>5. 未成年人保护</h2>
+      <p>本应用为面向开发者的效率客户端，不主动收集未成年人或任何用户的个人身份信息用于画像或营销。</p>
+
+      <h2>6. 您的隐私权利与撤回同意</h2>
+      <p>您可随时在应用<strong>设置 &rarr; 隐私声明与权限说明</strong>中查阅本声明或点击<strong>「撤回隐私声明同意」</strong>；撤回后应用将立即断开当前主机连接、停止后台保活与传感器监听，并返回首次授权页面。您也可随时退出账号、删除主机配置或卸载应用以彻底清除全部本地数据。</p>
+
+      <h2>7. 联系我们</h2>
+      <ul>
+        <li>开发者：<strong>Ricky</strong></li>
+        <li>联系邮箱：<a href="mailto:pub2free@gmail.com">pub2free@gmail.com</a></li>
+      </ul>
+    </div>
+
+    <div id="content-en" class="hidden">
+      <p><span class="pill">Local-First</span><span class="pill">Direct Host Connection</span><span class="pill">Zero Tracking SDKs</span></p>
+      <p>Molly T3Code (<code>dev.mollystudio.t3code</code>), developed by <strong>Ricky</strong>, is a native HarmonyOS client for T3 Code. We do not operate a developer content cloud database and integrate zero third-party advertising, analytics, telemetry, or crash-reporting SDKs.</p>
+
+      <h2>1. Local-First Storage &amp; Direct Host Communication</h2>
+      <p>Your threads, messages, code diffs, file previews, and terminal sessions communicate directly with your own T3 Code hosts. Preferences, saved host profiles, pairing tokens, drafts, and offline caches remain strictly inside your HarmonyOS application sandbox.</p>
+
+      <h2>2. Zero Network Activity Before Consent</h2>
+      <p>Before you tap <strong>Agree &amp; Continue</strong> on first launch, Molly T3Code performs zero LAN discovery scans, zero remote connections, zero background tasks, and zero motion sensor subscriptions.</p>
+
+      <h2>3. Optional T3 Account &amp; T3 Connect Relay</h2>
+      <p>You may use Molly T3Code over LAN or Tailscale without signing in. Only if you choose to sign in to a T3 Account for cloud host discovery and T3 Connect relay fallback:</p>
+      <ul>
+        <li>Authentication is performed via Clerk (<code>clerk.t3.codes</code>) and your chosen OAuth provider (Google, Apple, GitHub, or Microsoft);</li>
+        <li>An ES256 keypair is generated locally on-device for RFC 9449 DPoP proof-of-possession handshakes, and minimal profile/session metadata is stored in the local sandbox;</li>
+        <li>Signing out immediately clears local account tokens and embedded WebView cookies.</li>
+      </ul>
+
+      <h2>4. Permissions &amp; On-Device Capabilities</h2>
+      <ul>
+        <li><strong>Network (<code>INTERNET</code>, <code>GET_NETWORK_INFO</code>):</strong> Connects to your configured hosts, discovers LAN hosts, and handles network path changes.</li>
+        <li><strong>Microphone (<code>MICROPHONE</code>):</strong> Never requested at launch; requested on demand only when tapping voice dictation. Speech-to-text uses HarmonyOS CoreSpeechKit without storing or uploading audio recordings.</li>
+        <li><strong>Photos &amp; Files:</strong> Uses HarmonyOS zero-permission system pickers (<code>PhotoViewPicker</code> / <code>DocumentViewPicker</code>) to read only the exact attachments you select.</li>
+        <li><strong>Background Running &amp; Notifications (<code>KEEP_BACKGROUND_RUNNING</code>):</strong> Activated only when enabled by you in Settings to keep your host WebSocket alive in the background and deliver task completion or approval notifications.</li>
+        <li><strong>Holding-Hand Awareness (<code>DETECT_GESTURE</code>):</strong> Processed strictly on-device when one-handed adaptation is enabled; never logged or transmitted.</li>
+      </ul>
+
+      <h2>5. Children's Privacy</h2>
+      <p>Molly T3Code is a developer productivity tool and does not knowingly collect personal information from children.</p>
+
+      <h2>6. Your Privacy Rights &amp; Withdrawing Consent (GDPR / CCPA)</h2>
+      <p>You may review this policy or tap <strong>Withdraw Privacy Consent</strong> anytime in <strong>Settings &rarr; Privacy Policy &amp; Permissions</strong>. Withdrawing consent immediately stops active connections, background tasks, and sensors and returns to the consent gate. You may also sign out, remove hosts, or uninstall the app to erase all local data.</p>
+
+      <h2>7. Contact</h2>
+      <ul>
+        <li>Developer: <strong>Ricky</strong></li>
+        <li>Email: <a href="mailto:pub2free@gmail.com">pub2free@gmail.com</a></li>
+      </ul>
+    </div>
+  </div>
+  <footer>&copy; 2026 Molly Studio · Molly T3Code (dev.mollystudio.t3code)</footer>
+</div>
+<script>
+  const btn = document.getElementById('toggle-lang');
+  const zh = document.getElementById('content-zh');
+  const en = document.getElementById('content-en');
+  const tZh = document.getElementById('title-zh');
+  const tEn = document.getElementById('title-en');
+  let isZh = true;
+  if (navigator.language && !navigator.language.toLowerCase().startsWith('zh')) {
+    isZh = false;
+    zh.classList.add('hidden');
+    en.classList.remove('hidden');
+    tZh.classList.add('hidden');
+    tEn.classList.remove('hidden');
+  }
+  btn.addEventListener('click', () => {
+    isZh = !isZh;
+    zh.classList.toggle('hidden', !isZh);
+    en.classList.toggle('hidden', isZh);
+    tZh.classList.toggle('hidden', !isZh);
+    tEn.classList.toggle('hidden', isZh);
+  });
+</script>
+</body>
+</html>

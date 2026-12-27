@@ -1,0 +1,20 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "Molly T3Code HarmonyOS entry module"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "Molly T3Code native client for T3 Code"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "Molly T3Code"
+    },
+    {
+      "name": "mic_permission_reason",
+      "value": "Used for voice dictation into the thread composer"
+    }
+  ]
+}
