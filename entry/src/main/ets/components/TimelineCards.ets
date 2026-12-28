@@ -356,6 +356,144 @@ struct RunDurationFooterView {
  * - Assistant message: full native MarkdownView (headings, code blocks + Copy, tables, quotes, lists, inline images)
  * - Tool groups / Reasoning / Commands / File Edits / Proposed Plans / Approvals / Questions
  */
+/**
+ * Quiet single-line context compaction notice mirroring T3 Code Desktop:
+ * `↘↗ Context compacted before sending 954K → 18.5K tokens`
+ * - Zero heavy card chrome or background box; blends calmly into the timeline
+ * - Progressive disclosure chevron appears ONLY when the provider attached a summary body
+ */
+@ComponentV2
+struct CompactionNoticeView {
+  @Param item: ThreadMessageItem = new ThreadMessageItem();
+  @Param store: T3AppStore = T3AppStore.instance();
+
+  private formatTokenCount(count: number): string {
+    if (count >= 1000000) {
+      const m = count / 1000000;
+      return `${(m >= 100 ? Math.round(m).toString() : m.toFixed(1).replace(/\.0$/, ''))}M`;
+    }
+    if (count >= 1000) {
+      const k = count / 1000;
+      return `${(k >= 100 ? Math.round(k).toString() : k.toFixed(1).replace(/\.0$/, ''))}K`;
+    }
+    return `${Math.round(count)}`;
+  }
+
+  private hasTokenDelta(): boolean {
+    return this.item.toolStatus !== 'running' &&
+      !this.item.compactionStopped &&
+      this.item.toolStatus !== 'failed' &&
+      this.item.compactionBeforeTokens >= 0 &&
+      this.item.compactionAfterTokens >= 0;
+  }
+
+  private buildNoticeText(): string {
+    const trigger = this.item.compactionTrigger;
+    if (this.item.toolStatus === 'failed') {
+      return I18n.text('上下文压缩失败', 'Context compaction failed');
+    }
+    if (this.item.compactionStopped) {
+      return I18n.text('已停止压缩上下文', 'Context compaction stopped');
+    }
+    if (this.item.toolStatus === 'running') {
+      if (trigger === 'beforeCacheExpires') {
+        return I18n.text('缓存过期前正在压缩…', 'Compacting before the cache expires…');
+      }
+      if (trigger === 'onReturn') {
+        return I18n.text('正在压缩…', 'Compacting…');
+      }
+      return I18n.text('正在压缩上下文…', 'Compacting context…');
+    }
+
+    let baseLabel = I18n.text('上下文已压缩', 'Context compacted');
+    if (trigger === 'onReturn') {
+      baseLabel = I18n.text('已在发送前压缩上下文', 'Context compacted before sending');
+    } else if (trigger === 'beforeCacheExpires') {
+      baseLabel = I18n.text('缓存过期前已自动压缩', 'Auto-compacted before cache expiry');
+    }
+
+    if (this.hasTokenDelta()) {
+      const beforeStr = this.formatTokenCount(this.item.compactionBeforeTokens);
+      const afterStr = this.formatTokenCount(this.item.compactionAfterTokens);
+      return `${baseLabel} ${beforeStr} → ${afterStr} tokens`;
+    }
+    return baseLabel;
+  }
+
+  private hasSummary(): boolean {
+    return this.item.text.trim().length > 0;
+  }
+
+  build() {
+    Column({ space: 6 }) {
+      Row({ space: 7 }) {
+        if (this.item.toolStatus === 'running') {
+          LoadingProgress()
+            .width(13.5)
+            .height(13.5)
+            .color(ThemeTokens.textSecondary(this.store.isDark))
+            .flexShrink(0)
+        } else if (this.item.toolStatus === 'failed') {
+          SymbolGlyph($r('sys.symbol.exclamationmark_circle'))
+            .fontSize(14)
+            .fontColor([ThemeTokens.dangerText(this.store.isDark)])
+            .flexShrink(0)
+        } else {
+          Image($r('app.media.ic_compact_arrows'))
+            .width(14)
+            .height(14)
+            .objectFit(ImageFit.Contain)
+            .renderMode(ImageRenderMode.Template)
+            .fillColor(ThemeTokens.textSecondary(this.store.isDark))
+            .opacity(0.82)
+            .flexShrink(0)
+        }
+
+        Text(this.buildNoticeText())
+          .fontSize(this.store.scaledChatFont(12.5, 11.5, 16.5))
+          .fontWeight(FontWeight.Regular)
+          .lineHeight(Math.round(this.store.scaledChatFont(12.5, 11.5, 16.5) * 1.42 * 10) / 10)
+          .fontColor(
+            this.item.toolStatus === 'failed'
+              ? ThemeTokens.dangerText(this.store.isDark)
+              : ThemeTokens.textSecondary(this.store.isDark)
+          )
+          .layoutWeight(1)
+
+        if (this.hasSummary()) {
+          SymbolGlyph(this.item.expanded ? $r('sys.symbol.chevron_up') : $r('sys.symbol.chevron_down'))
+            .fontSize(10.5)
+            .fontColor([ThemeTokens.textTertiary(this.store.isDark)])
+            .flexShrink(0)
+        }
+      }
+      .width('100%')
+      .alignItems(VerticalAlign.Center)
+      .padding({ left: 2, right: 2, top: 6, bottom: 6 })
+      .onClick(() => {
+        if (this.hasSummary()) {
+          MotionTokens.animateSnappy(this.store.settings.reduceMotion, () => {
+            this.store.toggleTimelineItemExpanded(this.item);
+          });
+        }
+      })
+
+      if (this.item.expanded && this.hasSummary()) {
+        Text(this.item.text.trim())
+          .fontSize(this.store.scaledChatFont(12, 11, 16))
+          .lineHeight(Math.round(this.store.scaledChatFont(12, 11, 16) * 1.48 * 10) / 10)
+          .fontColor(ThemeTokens.textTertiary(this.store.isDark))
+          .width('100%')
+          .padding({ left: 10, right: 10, top: 8, bottom: 8 })
+          .borderRadius(10)
+          .backgroundColor(ThemeTokens.groupedCardBg(this.store.isDark))
+          .border({ width: 0.5, color: ThemeTokens.borderSubtle(this.store.isDark) })
+      }
+    }
+    .width('100%')
+  }
+}
+
 @ComponentV2
 export struct TimelineItemView {
   @Param item: ThreadMessageItem = new ThreadMessageItem();
@@ -895,6 +1033,8 @@ export struct TimelineItemView {
       .width('100%')
     } else if (this.item.kind === 'todo_list') {
       TodoChecklistView({ item: this.item, store: this.store })
+    } else if (this.item.kind === 'compaction') {
+      CompactionNoticeView({ item: this.item, store: this.store })
     } else if (this.item.kind === 'proposed_plan') {
       Column({ space: 8 }) {
         Row({ space: 6 }) {

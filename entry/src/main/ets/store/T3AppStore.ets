@@ -8717,6 +8717,38 @@ export class T3AppStore {
       pendingToolsLastMs = 0;
     };
 
+    const autoCompactItemByRunId = new Map<string, ThreadMessageItem>();
+    const autoCompactRunIds = new Set<string>();
+    const resolveIdleCompactionMode = (
+      itemObj: Record<string, Object>,
+      msgObj: Record<string, Object> | undefined,
+      rawText: string
+    ): string => {
+      const explicit = this.str(itemObj, 'idleCompaction') || (msgObj !== undefined ? this.str(msgObj, 'idleCompaction') : '');
+      if (explicit === 'onReturn' || explicit === 'beforeCacheExpires') {
+        return explicit;
+      }
+      const trimmedCmd = rawText.trim().toLowerCase();
+      const isCompactCmd = trimmedCmd === '/compact' || trimmedCmd.startsWith('/compact ');
+      if (isCompactCmd) {
+        const createdBy = this.str(itemObj, 'createdBy') || (msgObj !== undefined ? this.str(msgObj, 'createdBy') : '');
+        const creationSource = this.str(itemObj, 'creationSource') || (msgObj !== undefined ? this.str(msgObj, 'creationSource') : '');
+        if (createdBy === 'agent' && creationSource === 'server') {
+          return 'beforeCacheExpires';
+        }
+      }
+      return '';
+    };
+    const readNonNegInt = (obj: Record<string, Object>, keys: string[]): number => {
+      for (let k = 0; k < keys.length; k++) {
+        const v = obj[keys[k]];
+        if (typeof v === 'number' && Number.isFinite(v as number) && (v as number) >= 0) {
+          return Math.round(v as number);
+        }
+      }
+      return -1;
+    };
+
     for (let i = 0; i < visibleRows.length; i++) {
       const outer = visibleRows[i] as Record<string, Object>;
       const item = outer['item'] !== undefined && outer['item'] !== null
@@ -8740,6 +8772,47 @@ export class T3AppStore {
         }
         if (role === 'user' && (text.trim() === 'Background task completed.' || text.trim().startsWith('<SYSTEM_MESSAGE>'))) {
           continue;
+        }
+        if (role === 'user') {
+          const idleCompactMode = resolveIdleCompactionMode(item, msgObj, text);
+          if (idleCompactMode.length > 0) {
+            flushTools();
+            let cRunId = this.str(item, 'runId');
+            if (cRunId.length === 0 && mid.length > 0) {
+              const rByMsg = runsByUserMsgId.get(mid);
+              if (rByMsg !== undefined) {
+                cRunId = this.str(rByMsg, 'id');
+              }
+            }
+            const cRunObj = cRunId.length > 0 ? runsById.get(cRunId) : undefined;
+            const cRunSt = cRunObj !== undefined ? this.str(cRunObj, 'status').toLowerCase() : '';
+            const cRunActive = cRunSt === 'running' || cRunSt === 'starting' || cRunSt === 'preparing' || cRunSt === 'queued' ||
+              (cRunId.length > 0 && cRunId === activeRunId);
+            const cItem = new ThreadMessageItem();
+            cItem.id = itemId;
+            cItem.kind = 'compaction';
+            cItem.role = 'system';
+            cItem.runId = cRunId;
+            cItem.compactionTrigger = idleCompactMode;
+            cItem.toolStatus = cRunActive ? 'running' : (cRunSt === 'failed' ? 'failed' : 'completed');
+            cItem.compactionStopped = cRunSt === 'cancelled' || cRunSt === 'interrupted';
+            cItem.timestamp = this.formatIsoShort(
+              (msgObj !== undefined ? this.str(msgObj, 'createdAt') : '') || this.str(item, 'createdAt')
+            );
+            const cMs = parseIsoMs(
+              (msgObj !== undefined ? (this.str(msgObj, 'updatedAt') || this.str(msgObj, 'createdAt')) : '') ||
+                this.str(item, 'updatedAt') || this.str(item, 'createdAt')
+            );
+            if (cMs > 0) {
+              itemTimeMsById.set(cItem.id, cMs);
+            }
+            if (cRunId.length > 0) {
+              autoCompactRunIds.add(cRunId);
+              autoCompactItemByRunId.set(cRunId, cItem);
+            }
+            parsed.push(cItem);
+            continue;
+          }
         }
         flushTools();
         const mItem = new ThreadMessageItem();
@@ -8995,6 +9068,76 @@ export class T3AppStore {
         continue;
       }
 
+      if (itemType === 'compaction' || itemType === 'context_compaction' || itemType === 'contextcompaction') {
+        flushTools();
+        const cRunId = this.str(item, 'runId');
+        const rawSt = this.str(item, 'status').toLowerCase();
+        const isStopped = rawSt === 'cancelled' || rawSt === 'interrupted' || rawSt === 'stopped';
+        const normStatus: ToolRunStatus = rawSt === 'failed' || rawSt === 'error'
+          ? 'failed'
+          : (rawSt === 'running' || rawSt === 'in_progress' || rawSt === 'starting' || rawSt === 'pending'
+            ? 'running'
+            : 'completed');
+        const beforeTokens = readNonNegInt(item, ['beforeTokenCount', 'preTokens', 'tokensBefore', 'beforeTokens']);
+        const afterTokens = readNonNegInt(item, ['afterTokenCount', 'postTokens', 'tokensAfter', 'afterTokens', 'estimatedTokensAfter']);
+        const summaryText = this.str(item, 'summary') || this.str(item, 'text');
+        const cTimeIso = this.str(item, 'completedAt') || this.str(item, 'updatedAt') || this.str(item, 'createdAt');
+        const cMs = parseIsoMs(cTimeIso);
+
+        // Merge into existing auto-compaction placeholder for the same run (or immediate prior auto-compact placeholder)
+        let targetItem: ThreadMessageItem | undefined = cRunId.length > 0 ? autoCompactItemByRunId.get(cRunId) : undefined;
+        if (targetItem === undefined && parsed.length > 0) {
+          const prevTail = parsed[parsed.length - 1];
+          if (
+            prevTail.kind === 'compaction' &&
+            prevTail.compactionTrigger.length > 0 &&
+            prevTail.compactionBeforeTokens < 0 &&
+            prevTail.compactionAfterTokens < 0 &&
+            (cRunId.length === 0 || prevTail.runId.length === 0 || prevTail.runId === cRunId)
+          ) {
+            targetItem = prevTail;
+          }
+        }
+        if (targetItem !== undefined) {
+          targetItem.toolStatus = normStatus;
+          targetItem.compactionStopped = isStopped;
+          if (beforeTokens >= 0) {
+            targetItem.compactionBeforeTokens = beforeTokens;
+          }
+          if (afterTokens >= 0) {
+            targetItem.compactionAfterTokens = afterTokens;
+          }
+          if (summaryText.length > 0) {
+            targetItem.text = summaryText;
+          }
+          if (cTimeIso.length > 0) {
+            targetItem.timestamp = this.formatIsoShort(cTimeIso);
+          }
+          if (cMs > 0) {
+            itemTimeMsById.set(targetItem.id, cMs);
+          }
+          continue;
+        }
+
+        const cItem = new ThreadMessageItem();
+        cItem.id = itemId;
+        cItem.kind = 'compaction';
+        cItem.role = 'system';
+        cItem.runId = cRunId;
+        cItem.compactionTrigger = this.str(item, 'idleCompaction');
+        cItem.compactionBeforeTokens = beforeTokens;
+        cItem.compactionAfterTokens = afterTokens;
+        cItem.compactionStopped = isStopped;
+        cItem.toolStatus = normStatus;
+        cItem.text = summaryText;
+        cItem.timestamp = this.formatIsoShort(cTimeIso);
+        if (cMs > 0) {
+          itemTimeMsById.set(cItem.id, cMs);
+        }
+        parsed.push(cItem);
+        continue;
+      }
+
       if (itemType.indexOf('plan') >= 0) {
         flushTools();
         const planId = this.str(item, 'planId');
@@ -9081,6 +9224,9 @@ export class T3AppStore {
       userMsgTimeMs: number,
       turnItemsInGroup: ThreadMessageItem[]
     ): ThreadMessageItem | null => {
+      if (runId.length > 0 && autoCompactRunIds.has(runId)) {
+        return null;
+      }
       const runObj = runId.length > 0 ? runsById.get(runId) : undefined;
       let startMs = 0;
       let durationMs = 0;
@@ -9174,6 +9320,14 @@ export class T3AppStore {
         const turnGroup: ThreadMessageItem[] = [];
         while (idxCursor < parsed.length && parsed[idxCursor].kind !== 'user_message') {
           const ag = parsed[idxCursor];
+          // Keep standalone auto-compaction rows (separate runId or idleCompaction trigger) outside the previous turn
+          // so the previous turn's "Worked for ..." footer closes cleanly ABOVE the compaction notice!
+          if (
+            ag.kind === 'compaction' &&
+            (ag.compactionTrigger.length > 0 || (ag.runId.length > 0 && runIdForTurn.length > 0 && ag.runId !== runIdForTurn))
+          ) {
+            break;
+          }
           if (ag.runId.length > 0) {
             if (activeRunId.length > 0 && ag.runId === activeRunId) {
               runIdForTurn = activeRunId;
@@ -9196,12 +9350,16 @@ export class T3AppStore {
           withRunFooters.push(durFooter);
         }
         turnSeq++;
+      } else if (cur.kind === 'compaction') {
+        // Standalone auto-compaction notice (between turns): emit cleanly with NO noisy "Worked for Xs" footer
+        withRunFooters.push(cur);
+        idxCursor++;
       } else {
         // Leading agent items without a preceding user_message (e.g. subagent child thread)
         const leadGroup: ThreadMessageItem[] = [];
         let leadRunId = '';
         let leadStartMs = 0;
-        while (idxCursor < parsed.length && parsed[idxCursor].kind !== 'user_message') {
+        while (idxCursor < parsed.length && parsed[idxCursor].kind !== 'user_message' && parsed[idxCursor].kind !== 'compaction') {
           const ag = parsed[idxCursor];
           if (ag.runId.length > 0) {
             if (activeRunId.length > 0 && ag.runId === activeRunId) {
@@ -9579,6 +9737,10 @@ export class T3AppStore {
           prev.revertCheckpointId === inc.revertCheckpointId &&
           prev.revertScopeId === inc.revertScopeId &&
           prev.revertHasFiles === inc.revertHasFiles &&
+          prev.compactionTrigger === inc.compactionTrigger &&
+          prev.compactionBeforeTokens === inc.compactionBeforeTokens &&
+          prev.compactionAfterTokens === inc.compactionAfterTokens &&
+          prev.compactionStopped === inc.compactionStopped &&
           toolsSame &&
           todosSame;
         if (!same) {
@@ -9606,6 +9768,10 @@ export class T3AppStore {
           prev.revertCheckpointId = inc.revertCheckpointId;
           prev.revertScopeId = inc.revertScopeId;
           prev.revertHasFiles = inc.revertHasFiles;
+          prev.compactionTrigger = inc.compactionTrigger;
+          prev.compactionBeforeTokens = inc.compactionBeforeTokens;
+          prev.compactionAfterTokens = inc.compactionAfterTokens;
+          prev.compactionStopped = inc.compactionStopped;
           prev.timestamp = inc.timestamp;
           anyContentChanged = true;
         }

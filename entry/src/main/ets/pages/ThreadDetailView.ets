@@ -111,7 +111,7 @@ export struct ThreadDetailView {
 
   private resolveContentTail(msgs: ThreadMessageItem[]): ThreadMessageItem | null {
     for (let i = msgs.length - 1; i >= 0; i--) {
-      if (msgs[i].kind !== 'run_duration') {
+      if (msgs[i].kind !== 'run_duration' && msgs[i].kind !== 'compaction') {
         return msgs[i];
       }
     }
@@ -973,6 +973,9 @@ export struct ThreadDetailView {
               this.timelineRow(ri)
             }, { cachedCount: 6 })
             .template('run_duration', (ri: RepeatItem<ThreadMessageItem>) => {
+              this.timelineRow(ri)
+            }, { cachedCount: 4 })
+            .template('compaction', (ri: RepeatItem<ThreadMessageItem>) => {
               this.timelineRow(ri)
             }, { cachedCount: 4 })
             .template('todo_list', (ri: RepeatItem<ThreadMessageItem>) => {

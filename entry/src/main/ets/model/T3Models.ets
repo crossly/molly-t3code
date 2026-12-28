@@ -311,6 +311,11 @@ export class ThreadMessageItem {
   @Trace revertCheckpointId: string = '';
   @Trace revertScopeId: string = '';
   @Trace revertHasFiles: boolean = false;
+  // Protocol v2 context compaction metadata (idle auto-compaction & manual / provider compaction)
+  @Trace compactionTrigger: string = '';
+  @Trace compactionBeforeTokens: number = -1;
+  @Trace compactionAfterTokens: number = -1;
+  @Trace compactionStopped: boolean = false;
 }
 
 @ObservedV2
