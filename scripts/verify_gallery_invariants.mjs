@@ -54,12 +54,18 @@ mustMatch(lightbox, '@Monitor(\'store.lightboxImages\') syncs swiperController.c
 // 7. Frame-0 synchronous gallery collection in T3AppStore
 mustMatch(store, 'openThreadImageGallery collects cached/direct images synchronously on Frame 0', /openThreadImageGallery[\s\S]*?collectThreadGalleryCandidates[\s\S]*?peekCandidateReadyUrl/);
 
-// 8. Global Floating Toast in Index.ets MUST NOT use a full-screen Blank() overlay (swallows composer taps!)
+// 8. App feedback Toast uses HarmonyOS native PromptAction.showToast (no custom toastMessage overlay or Blank() inside In-App Banner)
 const indexPath = path.join(root, 'entry/src/main/ets/pages/Index.ets');
 const indexSrc = fs.readFileSync(indexPath, 'utf8');
-const toastSliceIdx = indexSrc.indexOf('this.store.toastMessage.length > 0');
-const toastSlice = toastSliceIdx >= 0 ? indexSrc.slice(toastSliceIdx) : '';
-mustNotMatch(toastSlice, 'Full-screen Blank() inside Index.ets Floating Toast', /\bBlank\s*\(/);
+mustMatch(
+  indexSrc,
+  'Index.ets delegates showToast to native UIContext.getPromptAction().showToast',
+  /getUIContext\(\)\.getPromptAction\(\)\.showToast\(/
+);
+mustNotMatch(indexSrc, 'Legacy custom toastMessage overlay in Index.ets', /toastMessage/);
+const notifySliceIdx = indexSrc.indexOf('this.store.inAppNotifyVisible');
+const notifySlice = notifySliceIdx >= 0 ? indexSrc.slice(notifySliceIdx) : '';
+mustNotMatch(notifySlice, 'Full-screen Blank() inside Index.ets In-App Notification Banner', /\bBlank\s*\(/);
 
 // 9. Clerk OAuth rotating_token_nonce MUST use GET reload, never POST /v1/client/sign_ins
 const cloudClientPath = path.join(root, 'entry/src/main/ets/protocol/T3CloudClient.ets');

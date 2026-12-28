@@ -48,6 +48,15 @@ struct Index {
     this.store.isSplitViewport = this.insets.usesSplitView;
     this.lastUsesSplitView = this.insets.usesSplitView;
     this.lastSupportsDockedInspector = this.insets.supportsDockedInspector;
+    this.store.setToastPresenter((message: string, isError: boolean) => {
+      try {
+        this.getUIContext().getPromptAction().showToast({
+          message: message,
+          duration: isError ? 3200 : 2200,
+          bottom: 96
+        });
+      } catch (_e) {}
+    });
     this.detailPrewarmTimer = setTimeout(() => {
       this.detailPrewarmTimer = -1;
       this.threadDetailWarmMounted = true;
@@ -87,6 +96,7 @@ struct Index {
   }
 
   aboutToDisappear(): void {
+    this.store.setToastPresenter(null);
     if (this.detailPrewarmTimer !== -1) {
       clearTimeout(this.detailPrewarmTimer);
       this.detailPrewarmTimer = -1;
@@ -814,49 +824,6 @@ struct Index {
             : TransitionEffect.OPACITY.combine(TransitionEffect.translate({ y: -24 }))
                 .animation({ duration: 220, curve: Curve.FastOutSlowIn })
         )
-      }
-
-      // Floating Feedback Toast (compact top-positioned Row ONLY — NEVER a full-screen Column + Blank;
-      // auto-offsets below the notification banner when both are active and clamps width for 360vp narrow phones!)
-      if (this.store.toastMessage.length > 0) {
-        Row() {
-          Row({ space: 8 }) {
-            SymbolGlyph(
-              this.store.toastIsError
-                ? $r('sys.symbol.exclamationmark_circle_fill')
-                : $r('sys.symbol.checkmark_circle_fill')
-            )
-              .fontSize(15)
-              .fontColor([
-                this.store.toastIsError
-                  ? ThemeTokens.dangerText(this.store.isDark)
-                  : ThemeTokens.successText(this.store.isDark)
-              ])
-              .flexShrink(0)
-            Text(this.store.toastMessage)
-              .fontSize(13)
-              .fontWeight(FontWeight.Medium)
-              .fontColor(ThemeTokens.textPrimary(this.store.isDark))
-              .maxLines(2)
-              .textOverflow({ overflow: TextOverflow.Ellipsis })
-              .constraintSize({ maxWidth: Math.min(360, Math.max(180, this.insets.widthVp - 92)) })
-          }
-          .padding({ left: 14, right: 14, top: 10, bottom: 10 })
-          .borderRadius(ThemeTokens.RADIUS_PILL)
-          .backgroundEffect(ThemeTokens.glassPill(this.store.isDark))
-          .border({ width: 0.7, color: ThemeTokens.borderColor(this.store.isDark) })
-          .shadow({
-            radius: 16,
-            color: this.store.isDark ? '#4C000000' : '#1A000000',
-            offsetX: 0,
-            offsetY: 6
-          })
-        }
-        .width('100%')
-        .padding({ left: 16, right: 16 })
-        .justifyContent(FlexAlign.Center)
-        .position({ left: 0, top: this.insets.statusBarVp + (this.store.inAppNotifyVisible ? 88 : 12) })
-        .hitTestBehavior(HitTestMode.None)
       }
     }
     .width('100%')

@@ -493,10 +493,10 @@ export class T3AppStore {
   private pendingOAuthSignInId: string = '';
   private completingOAuthInFlight: boolean = false;
 
-  // Feedback Toast
-  @Trace toastMessage: string = '';
-  @Trace toastIsError: boolean = false;
-  private toastTimer: number = -1;
+  // Native HarmonyOS PromptAction toast presenter (registered by Index.ets via UIContext)
+  private toastPresenter: ((message: string, isError: boolean) => void) | null = null;
+  private pendingEarlyToastMessage: string = '';
+  private pendingEarlyToastIsError: boolean = false;
 
   // Internal caches & transport
   private uiContext: common.UIAbilityContext | null = null;
@@ -546,6 +546,17 @@ export class T3AppStore {
 
   setHandAdaptiveListener(cb: ((enabled: boolean) => void) | null): void {
     this.handAdaptiveListener = cb;
+  }
+
+  setToastPresenter(cb: ((message: string, isError: boolean) => void) | null): void {
+    this.toastPresenter = cb;
+    if (cb !== null && this.pendingEarlyToastMessage.length > 0) {
+      const msg = this.pendingEarlyToastMessage;
+      const isErr = this.pendingEarlyToastIsError;
+      this.pendingEarlyToastMessage = '';
+      this.pendingEarlyToastIsError = false;
+      cb(msg, isErr);
+    }
   }
 
   setAccountSheetBackHandler(cb: (() => boolean) | null): void {
@@ -824,7 +835,6 @@ export class T3AppStore {
     this.bgStopRefreshTimer = this.clearTimer(this.bgStopRefreshTimer);
     this.prSearchTimer = this.clearTimer(this.prSearchTimer);
     this.issueSearchTimer = this.clearTimer(this.issueSearchTimer);
-    this.toastTimer = this.clearTimer(this.toastTimer);
     this.inAppNotifyTimer = this.clearTimer(this.inAppNotifyTimer);
     this.clearTimelineThrottleTimers();
     if (this.rpcClient !== null) {
@@ -14138,15 +14148,16 @@ export class T3AppStore {
   }
 
   showToast(message: string, isError: boolean = false): void {
-    this.toastMessage = message;
-    this.toastIsError = isError;
-    if (this.toastTimer !== -1) {
-      clearTimeout(this.toastTimer);
+    const text = message.trim();
+    if (text.length === 0) {
+      return;
     }
-    this.toastTimer = setTimeout(() => {
-      this.toastMessage = '';
-      this.toastTimer = -1;
-    }, 3000);
+    if (this.toastPresenter !== null) {
+      this.toastPresenter(text, isError);
+    } else {
+      this.pendingEarlyToastMessage = text;
+      this.pendingEarlyToastIsError = isError;
+    }
   }
 
   private nowClock(): string {
