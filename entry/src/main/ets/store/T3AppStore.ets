@@ -405,6 +405,14 @@ export class T3AppStore {
   isSplitViewport: boolean = false;
   private shellStreamAcked: boolean = false;
   private shellResumeFallbackTimer: number = -1;
+  private threadResumeFallbackTimer: number = -1;
+  private threadStreamAcked: boolean = false;
+  private lastThreadStreamFrameAtMs: number = 0;
+  private activeThreadStaleWatchdog: number = -1;
+  private threadStreamExitRetryTimer: number = -1;
+  private shellStreamExitRetryTimer: number = -1;
+  private threadStreamExitRetries: number = 0;
+  private shellStreamExitRetries: number = 0;
   private diskCache: DiskCacheStore = new DiskCacheStore();
   private threadDiskSaveTimers: Map<string, number> = new Map();
   private pendingSelectWorkTimer: number = -1;
@@ -739,6 +747,10 @@ export class T3AppStore {
     this.shellResyncTimer = this.clearTimer(this.shellResyncTimer);
     this.threadResyncTimer = this.clearTimer(this.threadResyncTimer);
     this.shellResumeFallbackTimer = this.clearTimer(this.shellResumeFallbackTimer);
+    this.threadResumeFallbackTimer = this.clearTimer(this.threadResumeFallbackTimer);
+    this.activeThreadStaleWatchdog = this.clearIntervalTimer(this.activeThreadStaleWatchdog);
+    this.threadStreamExitRetryTimer = this.clearTimer(this.threadStreamExitRetryTimer);
+    this.shellStreamExitRetryTimer = this.clearTimer(this.shellStreamExitRetryTimer);
     this.threadFallbackTimer = this.clearTimer(this.threadFallbackTimer);
     this.clearPendingSelectionTimers();
     this.dismissInAppNotification();
@@ -776,8 +788,14 @@ export class T3AppStore {
         }
         this.addDiagnostic('info', 'net', 'Network restored — reconnecting');
         const active = this.activeEnvironment();
-        if (active !== null && active.enabled && active.status !== 'connected' && active.status !== 'connecting') {
-          this.connectToEnvironment(active);
+        if (active !== null && active.enabled) {
+          if (active.status !== 'connected' && active.status !== 'connecting') {
+            this.connectToEnvironment(active);
+          } else if (this.rpcClient !== null) {
+            // Verify seemingly-connected socket is not a half-open zombie & reconcile any open thread!
+            this.rpcClient.verifyAliveOrReconnect();
+            this.recoverSelectedThreadSyncOnResume();
+          }
         }
       },
       onPathChanged: () => {
@@ -788,6 +806,11 @@ export class T3AppStore {
           if (active.status !== 'connected' || onRelay) {
             this.addDiagnostic('info', 'net', onRelay ? 'Network path changed while on relay — checking local LAN routes' : 'Network path changed — probing alternate routes');
             this.probeAllRoutesForEnvironment(active.id, true, true);
+          } else if (this.rpcClient !== null) {
+            // 5G / VPN / Wi-Fi handoff while socket thinks it's connected: actively probe liveness + reconcile open thread
+            this.addDiagnostic('info', 'net', 'Network path changed — probing live socket & reconciling open thread');
+            this.rpcClient.verifyAliveOrReconnect();
+            this.recoverSelectedThreadSyncOnResume();
           }
         }
       }
@@ -797,6 +820,13 @@ export class T3AppStore {
   private clearTimer(timerId: number): number {
     if (timerId !== -1) {
       clearTimeout(timerId);
+    }
+    return -1;
+  }
+
+  private clearIntervalTimer(timerId: number): number {
+    if (timerId !== -1) {
+      clearInterval(timerId);
     }
     return -1;
   }
@@ -821,6 +851,10 @@ export class T3AppStore {
     this.shellResyncTimer = this.clearTimer(this.shellResyncTimer);
     this.threadFallbackTimer = this.clearTimer(this.threadFallbackTimer);
     this.shellResumeFallbackTimer = this.clearTimer(this.shellResumeFallbackTimer);
+    this.threadResumeFallbackTimer = this.clearTimer(this.threadResumeFallbackTimer);
+    this.activeThreadStaleWatchdog = this.clearIntervalTimer(this.activeThreadStaleWatchdog);
+    this.threadStreamExitRetryTimer = this.clearTimer(this.threadStreamExitRetryTimer);
+    this.shellStreamExitRetryTimer = this.clearTimer(this.shellStreamExitRetryTimer);
     this.clearPendingSelectionTimers();
     this.flushPendingThreadDiskSaves();
     this.lanPrefetchTimer = this.clearTimer(this.lanPrefetchTimer);
@@ -875,8 +909,10 @@ export class T3AppStore {
       const onRelay = this.isRelayUrl(active.hostUrl) || active.connectionMethod === 'relay';
       this.probeAllRoutesForEnvironment(active.id, active.status !== 'connected', onRelay);
       if (this.rpcClient !== null && active.status === 'connected') {
-        // Immediately probe the WS with a 2.2s watchdog to recover from OS background socket freeze!
+        // Immediately probe the WS with a 2.2s watchdog to recover from OS background socket freeze,
+        // and verify/reconcile any currently visible thread stream!
         this.rpcClient.verifyAliveOrReconnect();
+        this.recoverSelectedThreadSyncOnResume();
       } else if (active.status !== 'connected') {
         this.connectToEnvironment(active);
       }
@@ -885,6 +921,7 @@ export class T3AppStore {
 
   onAppBackground(): void {
     this.lastBackgroundedAtMs = Date.now();
+    this.activeThreadStaleWatchdog = this.clearIntervalTimer(this.activeThreadStaleWatchdog);
     this.addDiagnostic('info', 'lifecycle', 'App moved to background');
     if (this.settings.backgroundKeepAlive) {
       // Keep WebSocket heartbeat & reconnect alive while background task holds the process active!
@@ -2246,6 +2283,10 @@ export class T3AppStore {
   }
 
   private unsubscribeActiveThreadStream(): void {
+    this.threadResumeFallbackTimer = this.clearTimer(this.threadResumeFallbackTimer);
+    this.activeThreadStaleWatchdog = this.clearIntervalTimer(this.activeThreadStaleWatchdog);
+    this.threadStreamExitRetryTimer = this.clearTimer(this.threadStreamExitRetryTimer);
+    this.threadStreamAcked = false;
     if (this.threadStreamId.length > 0 && this.rpcClient !== null) {
       this.rpcClient.unsubscribeStream(this.threadStreamId);
     }
@@ -5695,6 +5736,13 @@ export class T3AppStore {
     this.shellResyncPendingAfterInFlight = false;
     this.threadFallbackTimer = this.clearTimer(this.threadFallbackTimer);
     this.shellResumeFallbackTimer = this.clearTimer(this.shellResumeFallbackTimer);
+    this.threadResumeFallbackTimer = this.clearTimer(this.threadResumeFallbackTimer);
+    this.activeThreadStaleWatchdog = this.clearIntervalTimer(this.activeThreadStaleWatchdog);
+    this.threadStreamExitRetryTimer = this.clearTimer(this.threadStreamExitRetryTimer);
+    this.shellStreamExitRetryTimer = this.clearTimer(this.shellStreamExitRetryTimer);
+    this.threadStreamAcked = false;
+    this.threadStreamExitRetries = 0;
+    this.shellStreamExitRetries = 0;
     this.clearPendingSelectionTimers();
     this.flushPendingThreadDiskSaves();
     this.lanPrefetchTimer = this.clearTimer(this.lanPrefetchTimer);
@@ -6032,6 +6080,11 @@ export class T3AppStore {
             this.terminalStreamId = '';
             this.localServersStreamId = '';
             this.projectClonesStreamId = '';
+            this.threadStreamAcked = false;
+            this.threadResumeFallbackTimer = this.clearTimer(this.threadResumeFallbackTimer);
+            this.activeThreadStaleWatchdog = this.clearIntervalTimer(this.activeThreadStaleWatchdog);
+            this.threadStreamExitRetryTimer = this.clearTimer(this.threadStreamExitRetryTimer);
+            this.shellStreamExitRetryTimer = this.clearTimer(this.shellStreamExitRetryTimer);
             const env = this.activeEnvironment();
             if (env !== null && env.enabled) {
               env.status = 'reconnecting';
@@ -6045,6 +6098,9 @@ export class T3AppStore {
           },
           onStreamChunk: (requestId: string, values: Object[]) => {
             this.handleRemoteStreamValues(requestId, values);
+          },
+          onStreamExit: (requestId: string, reason: string) => {
+            this.handleRemoteStreamExit(requestId, reason);
           },
           onDiagnostic: (level: 'info' | 'warn' | 'error', category: string, message: string) => {
             this.addDiagnostic(level, category, message);
@@ -7731,6 +7787,205 @@ export class T3AppStore {
     this.subscribeRemoteThread(tid);
   }
 
+  private hasStaleActiveTimeline(threadId: string): boolean {
+    if (this.pendingDeltaFrames.size > 0) {
+      let hasForThread = false;
+      this.pendingDeltaFrames.forEach((entry: PendingTextDelta) => {
+        if (entry.threadId === threadId && !entry.done) {
+          hasForThread = true;
+        }
+      });
+      if (hasForThread) {
+        return true;
+      }
+    }
+    const list = this.messagesByThread.get(threadId);
+    if (list === undefined || list.length === 0) {
+      return false;
+    }
+    const startIdx = Math.max(0, list.length - 12);
+    for (let i = list.length - 1; i >= startIdx; i--) {
+      const m = list[i];
+      if (m.isStreaming || (m.kind === 'run_duration' && m.runIsActive)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private ensureActiveThreadStaleWatchdog(): void {
+    if (this.activeThreadStaleWatchdog !== -1) {
+      return;
+    }
+    this.activeThreadStaleWatchdog = setInterval(() => {
+      const tid = this.selectedThreadId;
+      if (
+        tid.length === 0 ||
+        (!this.mobileDetailOpen && !this.isSplitViewport) ||
+        this.rpcClient === null ||
+        !this.rpcClient.isConnected()
+      ) {
+        this.activeThreadStaleWatchdog = this.clearIntervalTimer(this.activeThreadStaleWatchdog);
+        return;
+      }
+      const th = this.threadsById.get(tid) ?? this.allThreadsById.get(tid);
+      const timelineActive = this.hasStaleActiveTimeline(tid);
+      const threadWorking = th !== undefined && th.status === 'working';
+      if (!timelineActive && !threadWorking) {
+        return;
+      }
+      const streamMissing = this.threadStreamId.length === 0 || this.threadStreamThreadId !== tid;
+      const silentMs = Date.now() - this.lastThreadStreamFrameAtMs;
+      if (streamMissing) {
+        this.addDiagnostic('warn', 'sync', `Watchdog detected missing thread stream for ${tid} — re-subscribing & resyncing`);
+        this.openThreadWsSubscription(tid, true);
+        this.scheduleThreadResync(tid, true);
+        return;
+      }
+      // If shell already knows thread finished while timeline still shows active streaming/timer, reconcile immediately!
+      if (!threadWorking && timelineActive && silentMs > 2500) {
+        this.addDiagnostic('warn', 'sync', `Watchdog detected stale streaming timeline on idle thread ${tid} — forcing HTTP resync`);
+        this.scheduleThreadResync(tid, true);
+        return;
+      }
+      // Self-healing safety net: if an active/streaming thread gets zero stream frames for 15s while connected, pull authoritative snapshot
+      if (silentMs >= 15000) {
+        this.lastThreadStreamFrameAtMs = Date.now();
+        this.addDiagnostic('info', 'sync', `Active thread silent for ${Math.round(silentMs / 1000)}s — running silent snapshot reconciliation`);
+        this.scheduleThreadResync(tid, true);
+      }
+    }, 4000);
+  }
+
+  private reconcileSelectedThreadIfStale(
+    threadId: string,
+    threadStatus: ThreadStatus,
+    updatedAtAdvanced: boolean = false
+  ): void {
+    if (
+      threadId.length === 0 ||
+      this.selectedThreadId !== threadId ||
+      (!this.mobileDetailOpen && !this.isSplitViewport) ||
+      this.rpcClient === null ||
+      !this.rpcClient.isConnected()
+    ) {
+      return;
+    }
+    const streamMissing = this.threadStreamId.length === 0 || this.threadStreamThreadId !== threadId;
+    if (streamMissing) {
+      this.openThreadWsSubscription(threadId, true);
+      this.scheduleThreadResync(threadId, true);
+      return;
+    }
+    const staleActive = this.hasStaleActiveTimeline(threadId);
+    if (threadStatus !== 'working' && staleActive) {
+      this.addDiagnostic('info', 'sync', `Shell marked open thread ${threadId} ${threadStatus} while timeline still active — forcing resync`);
+      this.scheduleThreadResync(threadId, true);
+      return;
+    }
+    if (updatedAtAdvanced && Date.now() - this.lastThreadStreamFrameAtMs > 2500) {
+      this.scheduleThreadResync(threadId, true);
+    }
+  }
+
+  private recoverSelectedThreadSyncOnResume(): void {
+    const tid = this.selectedThreadId;
+    if (
+      tid.length === 0 ||
+      (!this.mobileDetailOpen && !this.isSplitViewport) ||
+      this.rpcClient === null ||
+      !this.rpcClient.isConnected()
+    ) {
+      return;
+    }
+    const streamMissing = this.threadStreamId.length === 0 || this.threadStreamThreadId !== tid;
+    if (streamMissing) {
+      this.openThreadWsSubscription(tid, true);
+      this.scheduleThreadResync(tid, true);
+      return;
+    }
+    this.ensureActiveThreadStaleWatchdog();
+    const th = this.threadsById.get(tid) ?? this.allThreadsById.get(tid);
+    const isWorking = th !== undefined && th.status === 'working';
+    if (isWorking || this.hasStaleActiveTimeline(tid) || Date.now() - this.lastThreadStreamFrameAtMs > 6000) {
+      this.scheduleThreadResync(tid, true);
+    }
+  }
+
+  private handleRemoteStreamExit(requestId: string, reason: string): void {
+    const epoch = this.connectionEpoch;
+    if (requestId === this.threadStreamId) {
+      const tid = this.threadStreamThreadId.length > 0 ? this.threadStreamThreadId : this.selectedThreadId;
+      this.threadStreamId = '';
+      this.threadStreamAcked = false;
+      this.threadResumeFallbackTimer = this.clearTimer(this.threadResumeFallbackTimer);
+      this.addDiagnostic('warn', 'sync', `Thread stream exited (${reason}) for ${tid} — recovering`);
+      if (
+        tid.length > 0 &&
+        this.selectedThreadId === tid &&
+        (this.mobileDetailOpen || this.isSplitViewport) &&
+        this.rpcClient !== null &&
+        this.rpcClient.isConnected() &&
+        this.threadStreamExitRetryTimer === -1
+      ) {
+        const delayMs = Math.min(3000, 400 * Math.pow(2, Math.min(3, this.threadStreamExitRetries)));
+        this.threadStreamExitRetries++;
+        this.threadStreamExitRetryTimer = setTimeout(() => {
+          this.threadStreamExitRetryTimer = -1;
+          if (
+            epoch !== this.connectionEpoch ||
+            this.selectedThreadId !== tid ||
+            this.rpcClient === null ||
+            !this.rpcClient.isConnected()
+          ) {
+            return;
+          }
+          this.openThreadWsSubscription(tid, true);
+          this.scheduleThreadResync(tid, true);
+        }, delayMs);
+      }
+      return;
+    }
+    if (requestId === this.shellStreamId) {
+      this.shellStreamId = '';
+      this.shellStreamAcked = false;
+      this.shellResumeFallbackTimer = this.clearTimer(this.shellResumeFallbackTimer);
+      this.addDiagnostic('warn', 'sync', `Shell stream exited (${reason}) — recovering`);
+      if (
+        this.rpcClient !== null &&
+        this.rpcClient.isConnected() &&
+        this.shellStreamExitRetryTimer === -1
+      ) {
+        const delayMs = Math.min(4000, 500 * Math.pow(2, Math.min(3, this.shellStreamExitRetries)));
+        this.shellStreamExitRetries++;
+        this.shellStreamExitRetryTimer = setTimeout(() => {
+          this.shellStreamExitRetryTimer = -1;
+          if (epoch !== this.connectionEpoch || this.rpcClient === null || !this.rpcClient.isConnected()) {
+            return;
+          }
+          const shellSubPayload: Record<string, Object> = {};
+          if (this.shellSequence > 0) {
+            shellSubPayload['afterSequence'] = this.shellSequence;
+            if (this.shellEventLogId.length > 0) {
+              shellSubPayload['eventLogId'] = this.shellEventLogId;
+            }
+            shellSubPayload['httpSnapshotFallback'] = true;
+          }
+          this.shellStreamId = this.rpcClient.subscribeStream('orchestration.subscribeShell', shellSubPayload);
+          this.scheduleShellResync(true);
+        }, delayMs);
+      }
+      return;
+    }
+    if (requestId === this.terminalStreamId) {
+      this.terminalStreamId = '';
+    } else if (requestId === this.localServersStreamId) {
+      this.localServersStreamId = '';
+    } else if (requestId === this.projectClonesStreamId) {
+      this.projectClonesStreamId = '';
+    }
+  }
+
   private openThreadWsSubscription(threadId: string, useAfterSequence: boolean): void {
     if (this.rpcClient === null || !this.rpcClient.isConnected() || threadId.length === 0) {
       return;
@@ -7739,6 +7994,10 @@ export class T3AppStore {
       this.rpcClient.unsubscribeStream(this.threadStreamId);
       this.threadStreamId = '';
     }
+    this.threadResumeFallbackTimer = this.clearTimer(this.threadResumeFallbackTimer);
+    this.threadStreamAcked = false;
+    this.lastThreadStreamFrameAtMs = Date.now();
+
     const cachedSeq = this.threadSequenceById.get(threadId) ?? 0;
     const cachedLogId = this.threadEventLogIdById.get(threadId) ?? '';
     const subPayload: Record<string, Object> = {};
@@ -7760,6 +8019,25 @@ export class T3AppStore {
     }
     this.threadStreamThreadId = threadId;
     this.threadStreamId = this.rpcClient.subscribeStream('orchestration.subscribeThread', subPayload);
+    this.ensureActiveThreadStaleWatchdog();
+
+    // Resume safety net (mirrors shellResumeFallbackTimer): if subscribeThread yields zero frames
+    // within 2.2s after attach/reconnect, force an authoritative HTTP snapshot sync so live state never stalls!
+    const epoch = this.connectionEpoch;
+    this.threadResumeFallbackTimer = setTimeout(() => {
+      this.threadResumeFallbackTimer = -1;
+      if (
+        epoch !== this.connectionEpoch ||
+        this.threadStreamAcked ||
+        this.selectedThreadId !== threadId ||
+        this.rpcClient === null ||
+        !this.rpcClient.isConnected()
+      ) {
+        return;
+      }
+      this.addDiagnostic('warn', 'sync', `Thread stream resume unacked after 2.2s for ${threadId} — forcing HTTP resync`);
+      this.scheduleThreadResync(threadId, true);
+    }, 2200);
   }
 
   private subscribeRemoteThread(threadId: string): void {
@@ -8219,6 +8497,12 @@ export class T3AppStore {
             this.liveShellBaselineSynced = true;
           }
         }
+        if (this.selectedThreadId.length > 0) {
+          const sel = this.threadsById.get(this.selectedThreadId) ?? this.allThreadsById.get(this.selectedThreadId);
+          if (sel !== undefined) {
+            this.reconcileSelectedThreadIfStale(sel.id, sel.status, false);
+          }
+        }
         if (incomingSeq > 0) {
           this.schedulePersistShellCache(envId);
         }
@@ -8252,6 +8536,13 @@ export class T3AppStore {
         if (this.threadsById.has(targetTid) || this.allThreadsById.has(targetTid)) {
           this.pendingNotificationThreadId = '';
           this.selectThread(targetTid, true);
+        }
+      }
+
+      if (this.selectedThreadId.length > 0) {
+        const sel = this.threadsById.get(this.selectedThreadId) ?? this.allThreadsById.get(this.selectedThreadId);
+        if (sel !== undefined) {
+          this.reconcileSelectedThreadIfStale(sel.id, sel.status, false);
         }
       }
 
@@ -8349,7 +8640,8 @@ export class T3AppStore {
     threadId: string,
     snap: Record<string, Object>,
     isFromLocalReduction: boolean = false,
-    fromDiskCache: boolean = false
+    fromDiskCache: boolean = false,
+    forceApply: boolean = false
   ): void {
     const projection = this.obj(snap, 'projection');
     const hadPriorProjection = this.rawProjectionByThread.has(threadId);
@@ -8361,6 +8653,7 @@ export class T3AppStore {
     const prevHasMore = this.hasMoreHistoryByThread.get(threadId) === true;
     if (
       !isFromLocalReduction &&
+      !forceApply &&
       incomingSeq > 0 &&
       prevSeq > 0 &&
       (incomingLogId.length === 0 || prevLogId.length === 0 || incomingLogId === prevLogId) &&
@@ -8369,16 +8662,18 @@ export class T3AppStore {
       // Drop stale HTTP snapshot that arrived behind live WS stream!
       return;
     }
-    // Duplicate-sequence guard: if we already hydrated this exact sequence (and aren't upgrading bounded -> full),
-    // skip redundant 2,000-item re-parse & GC churn completely!
+    // Duplicate-sequence guard: if we already hydrated this exact sequence (and aren't upgrading bounded -> full,
+    // and NOT forced by an explicit recovery resync / stale active timeline), skip redundant re-parse!
     if (
       !isFromLocalReduction &&
       !fromDiskCache &&
+      !forceApply &&
       incomingSeq > 0 &&
       prevSeq > 0 &&
       incomingSeq === prevSeq &&
       (this.messagesByThread.get(threadId)?.length ?? 0) > 0 &&
-      !(prevHasMore && !incomingHasMore)
+      !(prevHasMore && !incomingHasMore) &&
+      !this.hasStaleActiveTimeline(threadId)
     ) {
       if (this.selectedThreadId === threadId) {
         this.isLoadingThread = false;
@@ -10496,7 +10791,7 @@ export class T3AppStore {
         : this.rpcClient.fetchThreadSnapshotHttp(threadId);
       fetchPromise.then((snap: Record<string, Object> | null) => {
         if (snap !== null) {
-          this.applyThreadSnapshot(threadId, snap);
+          this.applyThreadSnapshot(threadId, snap, false, false, true);
         }
       }).catch((_e: Error) => {}).finally(() => {
         this.threadResyncInFlight = false;
@@ -10603,8 +10898,11 @@ export class T3AppStore {
     if (seq > 0 && seq <= curSeq) {
       return true;
     }
-    if (seq > 0) {
-      this.threadSequenceById.set(threadId, seq);
+    // Sequence gap detected (missed intermediate event during stall/replay): DO NOT advance curSeq;
+    // return false so caller immediately fetches an authoritative HTTP snapshot!
+    if (curSeq > 0 && seq > curSeq + 1) {
+      this.addDiagnostic('warn', 'sync', `Thread ${threadId} sequence gap (${curSeq} -> ${seq}) — forcing HTTP resync`);
+      return false;
     }
     const evType = this.str(ev, 'type');
     const payload = this.obj(ev, 'payload');
@@ -10613,33 +10911,45 @@ export class T3AppStore {
       return false;
     }
 
+    const commitSeq = (): void => {
+      if (seq > 0) {
+        this.threadSequenceById.set(threadId, seq);
+      }
+    };
+
     if (evType === 'message.updated') {
+      commitSeq();
       this.upsertProjectionEntity(projection, 'messages', payload);
       this.scheduleCoalescedProjectionApply(threadId);
       return true;
     }
     if (evType === 'turn-item.updated') {
+      commitSeq();
       this.upsertProjectionEntity(projection, 'turnItems', payload);
       this.upsertVisibleTurnItemInProjection(projection, payload);
       this.scheduleCoalescedProjectionApply(threadId);
       return true;
     }
     if (evType === 'plan.updated') {
+      commitSeq();
       this.upsertProjectionEntity(projection, 'plans', payload);
       this.scheduleCoalescedProjectionApply(threadId);
       return true;
     }
     if (evType === 'subagent.updated') {
+      commitSeq();
       this.upsertProjectionEntity(projection, 'subagents', payload);
       this.scheduleCoalescedProjectionApply(threadId);
       return true;
     }
     if (evType === 'runtime-request.updated') {
+      commitSeq();
       this.upsertProjectionEntity(projection, 'runtimeRequests', payload);
       this.scheduleCoalescedProjectionApply(threadId);
       return true;
     }
     if (evType === 'run.created' || evType === 'run.updated' || evType === 'run.background-work-cancelled') {
+      commitSeq();
       this.upsertProjectionEntity(projection, 'runs', payload);
       const th = this.threadsById.get(threadId) ?? this.allThreadsById.get(threadId);
       const runStatus = this.str(payload, 'status').toLowerCase();
@@ -10657,6 +10967,7 @@ export class T3AppStore {
       return true;
     }
     if (evType === 'thread.metadata-updated') {
+      commitSeq();
       projection['thread'] = payload;
       const th = this.threadsById.get(threadId) ?? this.allThreadsById.get(threadId);
       if (th !== undefined) {
@@ -10672,6 +10983,7 @@ export class T3AppStore {
       evType === 'thread.interaction-mode-updated' ||
       evType === 'thread.model-selection-updated'
     ) {
+      commitSeq();
       projection['thread'] = payload;
       const sum = this.threadsById.get(threadId) ?? this.allThreadsById.get(threadId);
       if (sum !== undefined) {
@@ -10683,12 +10995,13 @@ export class T3AppStore {
       return true;
     }
     if (evType === 'checkpoint.captured') {
+      commitSeq();
       this.upsertProjectionEntity(projection, 'checkpoints', payload);
       this.scheduleCoalescedProjectionApply(threadId);
       return true;
     }
     if (evType === 'checkpoint.rollback-requested') {
-      // Trigger immediate resync so rolled-back timeline reflects server ground truth immediately!
+      // Trigger immediate resync WITHOUT prematurely advancing threadSequenceById!
       return false;
     }
     // Non-visual lifecycle/telemetry events: advance sequence cleanly WITHOUT triggering spurious HTTP resyncs!
@@ -10705,6 +11018,7 @@ export class T3AppStore {
       evType === 'thread.tags-updated' ||
       evType === 'thread.tool-overrides-updated'
     ) {
+      commitSeq();
       return true;
     }
     return false;
@@ -11202,6 +11516,7 @@ export class T3AppStore {
       this.invalidateThreadFilterCache();
       this.lastShellFingerprint = 0;
       this.schedulePersistShellCache(this.activeEnvironmentId);
+      this.reconcileSelectedThreadIfStale(tid, existing.status, orderChanged || prevStatus !== existing.status);
       return true;
     }
     if (kind === 'thread.updated') {
@@ -11281,6 +11596,7 @@ export class T3AppStore {
         }
         this.invalidateThreadFilterCache();
         this.lastShellFingerprint = 0;
+        this.reconcileSelectedThreadIfStale(tid, existing.status, orderChanged || prevStatus !== existing.status);
         return true;
       }
       // Brand new active thread created on desktop or another device -> insert immediately!
@@ -11402,6 +11718,7 @@ export class T3AppStore {
       return;
     }
     if (requestId === this.shellStreamId) {
+      this.shellStreamExitRetries = 0;
       let needsShellResync = false;
       let immediateShellResync = false;
       for (let i = 0; i < values.length; i++) {
@@ -11434,6 +11751,10 @@ export class T3AppStore {
         this.scheduleShellResync(immediateShellResync);
       }
     } else if (requestId === this.threadStreamId) {
+      this.threadStreamAcked = true;
+      this.threadStreamExitRetries = 0;
+      this.lastThreadStreamFrameAtMs = Date.now();
+      this.threadResumeFallbackTimer = this.clearTimer(this.threadResumeFallbackTimer);
       let needsThreadResync = false;
       let immediateThreadResync = false;
       const tid = this.threadStreamThreadId.length > 0 ? this.threadStreamThreadId : this.selectedThreadId;
@@ -11454,6 +11775,13 @@ export class T3AppStore {
           }
           if (this.selectedThreadId === tid) {
             this.isLoadingThread = false;
+          }
+          // If server says "synchronized" yet our local timeline still shows a frozen streaming/running item
+          // while shell knows the thread is NOT working, force one authoritative HTTP snapshot reconciliation!
+          const thSync = this.threadsById.get(tid) ?? this.allThreadsById.get(tid);
+          if (thSync !== undefined && thSync.status !== 'working' && this.hasStaleActiveTimeline(tid)) {
+            needsThreadResync = true;
+            immediateThreadResync = true;
           }
         } else if (kind === 'snapshot-required') {
           needsThreadResync = true;

@@ -21,6 +21,7 @@ export interface RpcCallbacks {
   onConnected: (latencyMs: number) => void;
   onDisconnected: (reason: string) => void;
   onStreamChunk: (requestId: string, values: Object[]) => void;
+  onStreamExit?: (requestId: string, reason: string) => void;
   onDiagnostic: (level: 'info' | 'warn' | 'error', category: string, message: string) => void;
   onAuthRejected?: () => void;
 }
@@ -59,10 +60,12 @@ export class T3RpcClient {
   private activeStreams: Set<string> = new Set();
   private pingTimer: number = -1;
   private fgProbeTimer: number = -1;
+  private connectWatchdogTimer: number = -1;
   private reconnectTimer: number = -1;
   private reconnectAttempts: number = 0;
   private lastInboundAt: number = 0;
   private connectStartedAt: number = 0;
+  private lastSendFailProbeAt: number = 0;
   private callbacks: RpcCallbacks;
 
   constructor(callbacks: RpcCallbacks, dpopSigner: DpopSigner) {
@@ -487,13 +490,27 @@ export class T3RpcClient {
     const wsUrl = `${wsPathUrl}?${params.join('&')}`;
 
     this.closeSocketOnly();
+    this.clearConnectWatchdog();
     const socket = webSocket.createWebSocket();
     this.ws = socket;
+
+    // Handshake timeout watchdog: HarmonyOS socket.connect() can hang 60-120s on a 5G/VPN blackhole
+    // without emitting open/error/close. Force-cycle after 10s so exponential reconnect keeps moving!
+    this.connectWatchdogTimer = setTimeout(() => {
+      this.connectWatchdogTimer = -1;
+      if (this.ws !== socket || this.connected || this.destroyed || seq !== this.connectSeq) {
+        return;
+      }
+      this.callbacks.onDiagnostic('warn', 'ws', 'WS handshake timed out (10s), cycling socket');
+      this.closeSocketOnly();
+      this.handleSocketDrop('connect_timeout', seq);
+    }, 10000);
 
     socket.on('open', () => {
       if (this.ws !== socket || this.destroyed || seq !== this.connectSeq) {
         return;
       }
+      this.clearConnectWatchdog();
       this.connected = true;
       this.reconnectAttempts = 0;
       this.lastInboundAt = Date.now();
@@ -549,10 +566,18 @@ export class T3RpcClient {
     }
   }
 
+  private clearConnectWatchdog(): void {
+    if (this.connectWatchdogTimer !== -1) {
+      clearTimeout(this.connectWatchdogTimer);
+      this.connectWatchdogTimer = -1;
+    }
+  }
+
   private handleSocketDrop(reason: string, seq: number): void {
     if (seq !== this.connectSeq) {
       return;
     }
+    this.clearConnectWatchdog();
     const wasConnected = this.connected;
     this.connected = false;
     this.stopHeartbeat();
@@ -569,6 +594,7 @@ export class T3RpcClient {
   }
 
   pauseForBackground(): void {
+    this.clearConnectWatchdog();
     this.stopHeartbeat();
     if (this.reconnectTimer !== -1) {
       clearTimeout(this.reconnectTimer);
@@ -747,7 +773,7 @@ export class T3RpcClient {
       return;
     }
     if (tag === 'Exit') {
-      this.activeStreams.delete(requestId);
+      const wasActiveStream = this.activeStreams.delete(requestId);
       const pendingReq = this.pending.get(requestId);
       if (pendingReq !== undefined) {
         clearTimeout(pendingReq.timerId);
@@ -758,6 +784,10 @@ export class T3RpcClient {
         } else {
           pendingReq.reject(new Error(JSON.stringify(exitObj ?? frame)));
         }
+      } else if (wasActiveStream && this.callbacks.onStreamExit !== undefined) {
+        const exitObj = frame['exit'] as Record<string, Object> | undefined;
+        const exitTag = exitObj !== undefined ? this.readString(exitObj, '_tag') : 'Exit';
+        this.callbacks.onStreamExit(requestId, exitTag || 'Exit');
       }
     }
   }
@@ -766,8 +796,15 @@ export class T3RpcClient {
     if (this.ws === null) {
       return;
     }
+    const seq = this.connectSeq;
     this.ws.send(payload).catch((err: Error) => {
       hilog.warn(DOMAIN, TAG, 'WS send failed: %{public}s', err.message);
+      const now = Date.now();
+      if (this.connected && !this.destroyed && seq === this.connectSeq && now - this.lastSendFailProbeAt >= 2000) {
+        this.lastSendFailProbeAt = now;
+        this.callbacks.onDiagnostic('warn', 'ws', `WS send failed (${err.message}), verifying socket liveness`);
+        this.verifyAliveOrReconnect();
+      }
     });
   }
 
@@ -799,6 +836,7 @@ export class T3RpcClient {
     this.destroyed = true;
     this.connectSeq++;
     this.connected = false;
+    this.clearConnectWatchdog();
     this.stopHeartbeat();
     if (this.reconnectTimer !== -1) {
       clearTimeout(this.reconnectTimer);

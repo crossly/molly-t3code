@@ -190,6 +190,25 @@ mustMatch(
   /sendMessage\([\s\S]*?lastSendFingerprint/
 );
 
+// 17. WebSocket & thread stream sync MUST propagate Exit frames, guard handshake timeouts, and force-reconcile stale timelines
+const rpcClientPath = path.join(root, 'entry/src/main/ets/protocol/T3RpcClient.ets');
+const rpcClientCodeOnly = fs.readFileSync(rpcClientPath, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+mustMatch(
+  rpcClientCodeOnly,
+  'T3RpcClient propagates active stream Exit via onStreamExit',
+  /wasActiveStream\s*&&\s*this\.callbacks\.onStreamExit/
+);
+mustMatch(
+  rpcClientCodeOnly,
+  'T3RpcClient enforces WS handshake timeout watchdog (connectWatchdogTimer)',
+  /connectWatchdogTimer[\s\S]*?connect_timeout/
+);
+mustMatch(
+  storeCodeOnly,
+  'T3AppStore reconciles stale active timeline against shell status & stream Exit',
+  /handleRemoteStreamExit[\s\S]*?reconcileSelectedThreadIfStale|reconcileSelectedThreadIfStale[\s\S]*?handleRemoteStreamExit/
+);
+
 if (failures.length > 0) {
   console.error('Anti-regression check FAILED:');
   for (const f of failures) {
@@ -198,4 +217,4 @@ if (failures.length > 0) {
   process.exit(1);
 }
 
-console.log('Anti-regression invariants PASSED (16/16 checks, comment-stripped & dual-edge verified).');
+console.log('Anti-regression invariants PASSED (17/17 checks, comment-stripped & dual-edge verified).');
