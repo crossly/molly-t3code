@@ -2,6 +2,15 @@
 
 All notable changes to **Molly T3Code（茉莉 T3Code）** are documented in this file.
 
+## v0.1.1 (2026-12-28)
+
+### Highlights
+- **Desktop-Authentic Auto-Compaction Timeline Notice**:
+  - Parses T3 Code Protocol v2 `idleCompaction` (`onReturn` / `beforeCacheExpires`) and `compaction` / `context_compaction` turn items with bidirectional out-of-order run merging, terminal run-status convergence, and initial `beforeTokenCount` preservation.
+  - Renders a quiet, borderless single-line notice mirroring T3 Code Desktop (e.g. `Context compacted before sending 954K → 18.5K tokens` / `已在发送前压缩上下文 954K → 18.5K tokens`), suppressing raw `/compact` bubbles and duplicate running spinners, with optional progressive-disclosure summary (WCAG AA contrast + local copy).
+- **100% Native HarmonyOS `sys.symbol` UI Icons**:
+  - Migrated compaction (`arrow_down_right_and_arrow_up_left`) and official 4-tier permission icons (`lock`, `pencil_line`, `checkmark_shield`, `bolt_shield`) to API 12 built-in HarmonyOS system symbols, removing 5 redundant custom UI SVGs.
+
 ## v0.1.0 (2026-12-27)
 
 ### Highlights

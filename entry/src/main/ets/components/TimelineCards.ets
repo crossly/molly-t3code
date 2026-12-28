@@ -368,8 +368,8 @@ struct CompactionNoticeView {
   @Param store: T3AppStore = T3AppStore.instance();
 
   private formatTokenCount(count: number): string {
-    if (count >= 1000000) {
-      const m = count / 1000000;
+    if (count >= 999500) {
+      const m = Math.max(1, count / 1000000);
       return `${(m >= 100 ? Math.round(m).toString() : m.toFixed(1).replace(/\.0$/, ''))}M`;
     }
     if (count >= 1000) {
@@ -415,7 +415,7 @@ struct CompactionNoticeView {
     if (this.hasTokenDelta()) {
       const beforeStr = this.formatTokenCount(this.item.compactionBeforeTokens);
       const afterStr = this.formatTokenCount(this.item.compactionAfterTokens);
-      return `${baseLabel} ${beforeStr} → ${afterStr} tokens`;
+      return `${baseLabel} ${beforeStr}\u00A0→\u00A0${afterStr}\u00A0tokens`;
     }
     return baseLabel;
   }
@@ -424,62 +424,88 @@ struct CompactionNoticeView {
     return this.item.text.trim().length > 0;
   }
 
+  private iconFontSize(): number {
+    return this.store.scaledChatFont(14, 13, 17.5);
+  }
+
+  @Builder
+  private noticeRowContent() {
+    if (this.item.toolStatus === 'failed') {
+      SymbolGlyph($r('sys.symbol.exclamationmark_circle'))
+        .fontSize(this.iconFontSize())
+        .fontColor([ThemeTokens.dangerText(this.store.isDark)])
+        .flexShrink(0)
+    } else if (this.item.compactionStopped) {
+      SymbolGlyph($r('sys.symbol.arrow_down_right_and_arrow_up_left'))
+        .fontSize(this.iconFontSize())
+        .fontColor([ThemeTokens.textTertiary(this.store.isDark)])
+        .flexShrink(0)
+    } else if (this.item.toolStatus === 'running') {
+      LoadingProgress()
+        .width(this.iconFontSize())
+        .height(this.iconFontSize())
+        .color(ThemeTokens.textSecondary(this.store.isDark))
+        .flexShrink(0)
+    } else {
+      SymbolGlyph($r('sys.symbol.arrow_down_right_and_arrow_up_left'))
+        .fontSize(this.iconFontSize())
+        .fontColor([ThemeTokens.textSecondary(this.store.isDark)])
+        .opacity(0.85)
+        .flexShrink(0)
+    }
+
+    Text(this.buildNoticeText())
+      .fontSize(this.store.scaledChatFont(12.5, 11.5, 16.5))
+      .fontWeight(FontWeight.Regular)
+      .lineHeight(Math.round(this.store.scaledChatFont(12.5, 11.5, 16.5) * 1.42 * 10) / 10)
+      .fontColor(
+        this.item.toolStatus === 'failed'
+          ? ThemeTokens.dangerText(this.store.isDark)
+          : ThemeTokens.textSecondary(this.store.isDark)
+      )
+      .layoutWeight(1)
+
+    if (this.hasSummary()) {
+      SymbolGlyph(this.item.expanded ? $r('sys.symbol.chevron_up') : $r('sys.symbol.chevron_down'))
+        .fontSize(10.5)
+        .fontColor([ThemeTokens.textTertiary(this.store.isDark)])
+        .flexShrink(0)
+    }
+  }
+
   build() {
     Column({ space: 6 }) {
-      Row({ space: 7 }) {
-        if (this.item.toolStatus === 'running') {
-          LoadingProgress()
-            .width(13.5)
-            .height(13.5)
-            .color(ThemeTokens.textSecondary(this.store.isDark))
-            .flexShrink(0)
-        } else if (this.item.toolStatus === 'failed') {
-          SymbolGlyph($r('sys.symbol.exclamationmark_circle'))
-            .fontSize(14)
-            .fontColor([ThemeTokens.dangerText(this.store.isDark)])
-            .flexShrink(0)
-        } else {
-          SymbolGlyph($r('sys.symbol.arrow_down_right_and_arrow_up_left'))
-            .fontSize(14)
-            .fontColor([ThemeTokens.textSecondary(this.store.isDark)])
-            .opacity(0.85)
-            .flexShrink(0)
+      if (this.hasSummary()) {
+        Row({ space: 7 }) {
+          this.noticeRowContent()
         }
-
-        Text(this.buildNoticeText())
-          .fontSize(this.store.scaledChatFont(12.5, 11.5, 16.5))
-          .fontWeight(FontWeight.Regular)
-          .lineHeight(Math.round(this.store.scaledChatFont(12.5, 11.5, 16.5) * 1.42 * 10) / 10)
-          .fontColor(
-            this.item.toolStatus === 'failed'
-              ? ThemeTokens.dangerText(this.store.isDark)
-              : ThemeTokens.textSecondary(this.store.isDark)
-          )
-          .layoutWeight(1)
-
-        if (this.hasSummary()) {
-          SymbolGlyph(this.item.expanded ? $r('sys.symbol.chevron_up') : $r('sys.symbol.chevron_down'))
-            .fontSize(10.5)
-            .fontColor([ThemeTokens.textTertiary(this.store.isDark)])
-            .flexShrink(0)
-        }
-      }
-      .width('100%')
-      .alignItems(VerticalAlign.Center)
-      .padding({ left: 2, right: 2, top: 6, bottom: 6 })
-      .onClick(() => {
-        if (this.hasSummary()) {
+        .width('100%')
+        .alignItems(VerticalAlign.Center)
+        .padding({ left: 2, right: 2, top: 6, bottom: 6 })
+        .stateStyles({
+          normal: { .opacity(1) },
+          pressed: { .opacity(0.68) }
+        })
+        .onClick(() => {
           MotionTokens.animateSnappy(this.store.settings.reduceMotion, () => {
             this.store.toggleTimelineItemExpanded(this.item);
           });
+        })
+      } else {
+        Row({ space: 7 }) {
+          this.noticeRowContent()
         }
-      })
+        .width('100%')
+        .alignItems(VerticalAlign.Center)
+        .padding({ left: 2, right: 2, top: 6, bottom: 6 })
+      }
 
       if (this.item.expanded && this.hasSummary()) {
         Text(this.item.text.trim())
           .fontSize(this.store.scaledChatFont(12, 11, 16))
           .lineHeight(Math.round(this.store.scaledChatFont(12, 11, 16) * 1.48 * 10) / 10)
-          .fontColor(ThemeTokens.textTertiary(this.store.isDark))
+          .fontColor(ThemeTokens.textSecondary(this.store.isDark))
+          .copyOption(CopyOptions.LocalDevice)
           .width('100%')
           .padding({ left: 10, right: 10, top: 8, bottom: 8 })
           .borderRadius(10)

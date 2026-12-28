@@ -36,4 +36,4 @@
 | `AppScope/resources/base/media/background.png` | HarmonyOS 分层图标背景层（深靛板岩微渐变） |
 | `AppScope/resources/base/media/foreground.png` | HarmonyOS 分层图标前景层（白瓷 T3 + 茉莉花叶 + 柔影） |
 | `AppScope/resources/base/media/layered_image.json` | HarmonyOS 自适应桌面视差分层图标配置 |
-| `entry/src/main/resources/base/media/ic_perm_*.svg` | 官方 4 档权限单色矢量图标（双向缠绕兼容 `evenodd` & `nonzero`） |
+| 鸿蒙原生 `sys.symbol` 系统符号 | 自动压缩（`arrow_down_right_and_arrow_up_left`）与官方 4 档权限（`lock` / `pencil_line` / `checkmark_shield` / `bolt_shield`），全量 API 12 原生内置 |

@@ -316,6 +316,7 @@ export class ThreadMessageItem {
   @Trace compactionBeforeTokens: number = -1;
   @Trace compactionAfterTokens: number = -1;
   @Trace compactionStopped: boolean = false;
+  @Trace compactionItemId: string = '';
 }
 
 @ObservedV2
