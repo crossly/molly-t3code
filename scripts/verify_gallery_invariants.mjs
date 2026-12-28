@@ -176,7 +176,7 @@ for (const file of walkEts(etsRoot)) {
   }
 }
 
-// 16. Composer Send button & T3AppStore.sendMessage MUST enforce rapid-tap dedup and native TextArea reset
+// 16. Composer Send button & T3AppStore.sendMessage MUST enforce rapid-tap dedup and dual-slot native TextArea reset
 const composerPath = path.join(root, 'entry/src/main/ets/components/ThreadComposer.ets');
 const composerCodeOnly = fs.readFileSync(composerPath, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
 mustMatch(
@@ -185,12 +185,24 @@ mustMatch(
   /lastSendClickMs[\s\S]*?stopEditing\(\)[\s\S]*?composerEpoch\+\+/
 );
 mustMatch(
-  storeCodeOnly,
-  'T3AppStore.sendMessage enforces identical-payload duplicate guard (lastSendFingerprint)',
-  /sendMessage\([\s\S]*?lastSendFingerprint/
+  composerCodeOnly,
+  'ThreadComposer enforces dual-slot TextArea epoch isolation & sendBusyLock guard',
+  /this\.sendBusyLock\s*\|\|\s*slot\s*!==\s*\(this\.composerEpoch\s*%\s*2\)/
 );
+const sendStart = storeCodeOnly.indexOf('sendMessage(');
+const sendEnd = storeCodeOnly.indexOf('private rollbackFailedSend(', sendStart);
+if (sendStart < 0 || sendEnd <= sendStart) {
+  failures.push('Could not locate sendMessage() body in T3AppStore.ets');
+} else {
+  const sendBody = storeCodeOnly.slice(sendStart, sendEnd);
+  mustMatch(
+    sendBody,
+    'T3AppStore.sendMessage enforces identical-payload duplicate guard (lastSendFingerprint)',
+    /\blastSendFingerprint\b/
+  );
+}
 
-// 17. WebSocket & thread stream sync MUST propagate Exit frames, guard handshake timeouts, and force-reconcile stale timelines
+// 17. WebSocket & thread stream sync MUST propagate Exit frames, guard handshake timeouts/mutex, respect global sequence, and preserve old-snapshot protection
 const rpcClientPath = path.join(root, 'entry/src/main/ets/protocol/T3RpcClient.ets');
 const rpcClientCodeOnly = fs.readFileSync(rpcClientPath, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
 mustMatch(
@@ -204,10 +216,61 @@ mustMatch(
   /connectWatchdogTimer[\s\S]*?connect_timeout/
 );
 mustMatch(
+  rpcClientCodeOnly,
+  'T3RpcClient guards concurrent handshakes with connecting mutex in verifyAliveOrReconnect()',
+  /verifyAliveOrReconnect\(\)[\s\S]*?if\s*\(this\.connecting\s*&&/
+);
+mustMatch(
+  storeCodeOnly,
+  'T3AppStore wires onStreamExit -> handleRemoteStreamExit',
+  /onStreamExit:[\s\S]*?handleRemoteStreamExit\(/
+);
+mustMatch(
   storeCodeOnly,
   'T3AppStore reconciles stale active timeline against shell status & stream Exit',
   /handleRemoteStreamExit[\s\S]*?reconcileSelectedThreadIfStale|reconcileSelectedThreadIfStale[\s\S]*?handleRemoteStreamExit/
 );
+mustNotMatch(
+  storeCodeOnly,
+  'Global Protocol v2 sequence MUST NEVER be treated as per-thread +1 contiguous (seq > curSeq + 1)',
+  /\bseq\s*>\s*curSeq\s*\+\s*1\b/
+);
+const snapStart = storeCodeOnly.indexOf('private applyThreadSnapshot(');
+const snapDupIdx = storeCodeOnly.indexOf('incomingSeq === prevSeq', snapStart);
+if (snapStart < 0 || snapDupIdx <= snapStart) {
+  failures.push('Could not locate applyThreadSnapshot() stale-snapshot guard in T3AppStore.ets');
+} else {
+  const staleGuardSlice = storeCodeOnly.slice(snapStart, snapDupIdx);
+  mustNotMatch(
+    staleGuardSlice,
+    'applyThreadSnapshot incomingSeq < prevSeq guard MUST NOT bypass via !forceApply',
+    /!forceApply[\s\S]*?incomingSeq\s*<\s*prevSeq/
+  );
+}
+
+// 18. Cross-file version consistency across AppScope/app.json5, entry/oh-package.json5, SettingsView.ets, T3AppStore.ets & CHANGELOG.md
+const appJson5 = fs.readFileSync(path.join(root, 'AppScope/app.json5'), 'utf8');
+const verMatch = appJson5.match(/"versionName"\s*:\s*"([^"]+)"/);
+if (!verMatch) {
+  failures.push('Could not parse versionName from AppScope/app.json5');
+} else {
+  const ver = verMatch[1];
+  const entryPkg = fs.readFileSync(path.join(root, 'entry/oh-package.json5'), 'utf8');
+  const settingsView = fs.readFileSync(path.join(root, 'entry/src/main/ets/pages/SettingsView.ets'), 'utf8');
+  const changelog = fs.readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8');
+  if (!new RegExp(`"version"\\s*:\\s*"${ver.replace(/\./g, '\\.')}"`).test(entryPkg)) {
+    failures.push(`Version mismatch: entry/oh-package.json5 does not match AppScope/app.json5 (${ver})`);
+  }
+  if (!settingsView.includes(`v${ver}`)) {
+    failures.push(`Version mismatch: SettingsView.ets missing v${ver}`);
+  }
+  if (!store.includes(`Molly T3Code v${ver}`)) {
+    failures.push(`Version mismatch: T3AppStore.ets diagnostics header missing Molly T3Code v${ver}`);
+  }
+  if (!changelog.includes(`## v${ver}`)) {
+    failures.push(`Version mismatch: CHANGELOG.md missing ## v${ver}`);
+  }
+}
 
 if (failures.length > 0) {
   console.error('Anti-regression check FAILED:');
@@ -217,4 +280,4 @@ if (failures.length > 0) {
   process.exit(1);
 }
 
-console.log('Anti-regression invariants PASSED (17/17 checks, comment-stripped & dual-edge verified).');
+console.log('Anti-regression invariants PASSED (18/18 checks, comment-stripped & dual-edge verified).');

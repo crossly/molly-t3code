@@ -2,6 +2,20 @@
 
 All notable changes to **Molly T3Code（茉莉 T3Code）** are documented in this file.
 
+## v0.1.3 (2026-12-28)
+
+### Highlights
+- **Composer Send Debounce, Native `TextArea` Reset & Cross-Thread Isolation**:
+  - Replaced single-slot `TextArea` with dual-slot `composerEpoch % 2` native `TextAreaController` isolation + `stopEditing()` + `sendBusyLock` so HarmonyOS IME composing/preview echoes and trailing voice ASR frames can never resurrect just-sent text in the input box.
+  - Added `400ms` click debounce, `550ms` post-send Stop-button mis-tap guard, and `500ms` store-level identical-payload deduplication so rapid taps never double-send into the queue or accidentally cancel the just-launched turn.
+  - Hardened split-view thread switching (auto-cancelling voice dictation, resetting IME slot, clearing revert banners) and cross-thread failed-send draft rollback so unsent drafts are never lost or leaked across threads.
+- **Resilient Weak-Network / 5G+VPN Sync Self-Healing**:
+  - Propagated WebSocket stream `Exit` frames (`onStreamExit`) from `T3RpcClient` to `T3AppStore` with exponential-backoff auto-resubscription and authoritative HTTP snapshot reconciliation.
+  - Added a `10s` WS handshake timeout watchdog (`connectWatchdogTimer`), handshake `connecting` mutex (preventing concurrent `verifyAliveOrReconnect()` probes from killing in-flight or freshly opened sockets), and `ws.send()` failure liveness verification.
+  - Added `2.2s` thread-stream resume ACK fallback, Shell-vs-Timeline stale reconciliation (respecting both `working` and `attention` approval states with per-sequence deduplication), a `15s` active-thread silence watchdog, token-gated `threadResyncSeq`/`shellResyncSeq` recovery so hung HTTP snapshots never block subsequent reconnects or thread switches, and `NetworkMonitor` `onOnline`/`onPathChanged` live-socket probing.
+- **Anti-Regression Guardrails (18/18 Checks)**:
+  - Strengthened composer, WS sync, and Protocol v2 global-sequence invariants and added automated cross-file version consistency verification.
+
 ## v0.1.2 (2026-12-28)
 
 ### Highlights

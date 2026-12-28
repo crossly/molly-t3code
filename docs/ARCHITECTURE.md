@@ -65,4 +65,4 @@ flowchart TB
 - **API 12–26 分级降级材质**：
   - API 26（HarmonyOS 6/7）采用 `uiMaterial.ImmersiveMaterial` 原生沉浸液态玻璃输入框（带触摸微光反馈）；API 12–25 平滑降级为 `backgroundEffect` 磨砂玻璃；开启「减弱动态效果」自动回退高对比纯色卡片。
 - **静态防回归护栏（`scripts/verify_gallery_invariants.mjs`）**：
-  - CI 与本地构建前强制校验 13 项 ArkUI / 协议不变量（禁止全屏 `Blank()` 触控遮罩、禁止弹窗外层误用 `HitTestMode.Block`、保证画廊 `parallelGesture` + `onGestureJudgeBegin` 仲裁、`modelsByProvAndId` 索引键一致、搜索态 `ModelPickerSheet` 防坍缩等）。
+  - CI 与本地构建前强制校验 18 项 ArkUI / 协议 / 版本一致性不变量（禁止全屏 `Blank()` 触控遮罩、禁止弹窗外层误用 `HitTestMode.Block`、禁止 `.position` 双边溢写、原生 `PromptAction.showToast` 校验、双槽位发送防重入、WS 握手与流自愈守卫、跨文件版本号一致性等）。

@@ -53,6 +53,7 @@ export class T3RpcClient {
   private dpopSigner: DpopSigner;
   private ws: webSocket.WebSocket | null = null;
   private connected: boolean = false;
+  private connecting: boolean = false;
   private destroyed: boolean = false;
   private connectSeq: number = 0;
   private nextRequestId: number = 1;
@@ -440,6 +441,7 @@ export class T3RpcClient {
     if (this.destroyed || seq !== this.connectSeq || baseUrl.length === 0) {
       return;
     }
+    this.connecting = true;
     this.connectStartedAt = Date.now();
     let ticket = '';
     try {
@@ -456,7 +458,7 @@ export class T3RpcClient {
       this.callbacks.onDiagnostic('warn', 'auth', `WS ticket fallback: ${msg}`);
     }
 
-    if (this.destroyed || seq !== this.connectSeq) {
+    if (this.destroyed || seq !== this.connectSeq || this.connected) {
       return;
     }
 
@@ -484,7 +486,7 @@ export class T3RpcClient {
         }
       }
     }
-    if (this.destroyed || seq !== this.connectSeq) {
+    if (this.destroyed || seq !== this.connectSeq || this.connected) {
       return;
     }
     const wsUrl = `${wsPathUrl}?${params.join('&')}`;
@@ -511,6 +513,7 @@ export class T3RpcClient {
         return;
       }
       this.clearConnectWatchdog();
+      this.connecting = false;
       this.connected = true;
       this.reconnectAttempts = 0;
       this.lastInboundAt = Date.now();
@@ -578,8 +581,10 @@ export class T3RpcClient {
       return;
     }
     this.clearConnectWatchdog();
+    this.closeSocketOnly();
     const wasConnected = this.connected;
     this.connected = false;
+    this.connecting = false;
     this.stopHeartbeat();
     this.rejectAllPending(new Error(`Disconnected: ${reason}`));
     this.activeStreams.clear();
@@ -595,6 +600,7 @@ export class T3RpcClient {
 
   pauseForBackground(): void {
     this.clearConnectWatchdog();
+    this.connecting = false;
     this.stopHeartbeat();
     if (this.reconnectTimer !== -1) {
       clearTimeout(this.reconnectTimer);
@@ -611,32 +617,40 @@ export class T3RpcClient {
     this.callbacks.onDiagnostic('info', 'ws', `Reconnecting in ${delayMs}ms (attempt ${this.reconnectAttempts})`);
     this.reconnectTimer = setTimeout(() => {
       this.reconnectTimer = -1;
-      if (!this.destroyed && seq === this.connectSeq) {
-        this.openSocketInternal(seq, this.httpBaseUrl, this.accessToken, this.tokenType).catch((_e: Error) => {});
+      if (!this.destroyed && seq === this.connectSeq && !this.connected && !this.connecting) {
+        const nextSeq = ++this.connectSeq;
+        this.openSocketInternal(nextSeq, this.httpBaseUrl, this.accessToken, this.tokenType).catch((_e: Error) => {});
       }
     }, delayMs);
   }
 
   /**
-   * Called on HarmonyOS foreground resume:
-   * - If disconnected with a pending backoff timer, reconnect immediately (0ms).
-   * - If seemingly connected, send an immediate Ping with a 2.2s watchdog to detect
-   *   sockets silently frozen/reaped by the OS while in background.
+   * Called on HarmonyOS foreground resume or network path recovery:
+   * - If disconnected with a pending backoff timer, reconnect immediately (0ms), NEVER interrupting an active in-flight handshake.
+   * - If seemingly connected (and idle >= 1s), send an immediate Ping with a 2.2s watchdog to detect
+   *   sockets silently frozen/reaped by the OS or 5G/VPN handoff.
    */
   verifyAliveOrReconnect(): void {
     if (this.destroyed || this.httpBaseUrl.length === 0) {
       return;
     }
-    const seq = this.connectSeq;
     if (!this.connected || this.ws === null) {
+      if (this.connecting && Date.now() - this.connectStartedAt < 10000) {
+        return;
+      }
       if (this.reconnectTimer !== -1) {
         clearTimeout(this.reconnectTimer);
         this.reconnectTimer = -1;
       }
       this.reconnectAttempts = 0;
-      this.openSocketInternal(seq, this.httpBaseUrl, this.accessToken, this.tokenType).catch((_e: Error) => {});
+      const nextSeq = ++this.connectSeq;
+      this.openSocketInternal(nextSeq, this.httpBaseUrl, this.accessToken, this.tokenType).catch((_e: Error) => {});
       return;
     }
+    if (Date.now() - this.lastInboundAt < 1000) {
+      return;
+    }
+    const seq = this.connectSeq;
     const probeSentAt = Date.now();
     this.startHeartbeat(seq);
     this.sendRaw('{"_tag":"Ping"}');
@@ -836,6 +850,7 @@ export class T3RpcClient {
     this.destroyed = true;
     this.connectSeq++;
     this.connected = false;
+    this.connecting = false;
     this.clearConnectWatchdog();
     this.stopHeartbeat();
     if (this.reconnectTimer !== -1) {

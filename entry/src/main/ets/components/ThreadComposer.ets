@@ -178,8 +178,9 @@ export struct ThreadComposer {
   }
 
   private handleComposerTextChange(val: string, slot: number): void {
-    // 1. Any callback coming from a retired TextArea slot after composerEpoch swap is 100% stale
-    if (slot !== (this.composerEpoch % 2)) {
+    // 1. Suppress synchronous IME commit echoes fired while handleSendClick() is tearing down / swapping slots,
+    //    and drop any callback coming from a retired TextArea slot after composerEpoch swap.
+    if (this.sendBusyLock || slot !== (this.composerEpoch % 2)) {
       return;
     }
     // 2. Drop exact full-text stale echo if IME flushes within 250ms of clearing composerText
@@ -224,7 +225,7 @@ export struct ThreadComposer {
       this.suppressStaleOnChangeUntilMs = now + 250;
 
       const dispatched = this.store.sendMessage(textToSend, wasWorking);
-      if (dispatched || this.store.composerText.length === 0) {
+      if (dispatched) {
         // Terminate active IME preview session and swap to a pristine TextArea instance so
         // native TextFieldPattern / Celia IME buffers can NEVER leave sent text behind on screen.
         try {
@@ -270,6 +271,30 @@ export struct ThreadComposer {
         VoiceInputManager.instance().cancel().catch((_e: Error) => {});
         this.voiceListening = false;
       }
+    }
+  }
+
+  @Monitor('store.selectedThreadId')
+  onSelectedThreadChanged(): void {
+    if (this.store.composerAttachmentMenuOpen) {
+      this.store.composerAttachmentMenuOpen = false;
+    }
+    if (this.voiceListening) {
+      this.voiceSessionSeq++;
+      this.stopVoiceWave();
+      VoiceInputManager.instance().cancel().catch((_e: Error) => {});
+      this.voiceListening = false;
+    }
+    this.suppressStaleOnChangeUntilMs = 0;
+    this.lastSendClickMs = 0;
+    this.sendBusyLock = true;
+    try {
+      try {
+        this.activeComposerController().stopEditing();
+      } catch (_e) {}
+      this.composerEpoch++;
+    } finally {
+      this.sendBusyLock = false;
     }
   }
 

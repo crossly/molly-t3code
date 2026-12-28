@@ -735,7 +735,7 @@ export struct SettingsView {
         .width('100%')
 
         // Minimal Footer
-        Text(I18n.text('茉莉 T3Code · v0.1.2 · T3 Code Protocol v2', 'Molly T3Code · v0.1.2 · T3 Code Protocol v2'))
+        Text(I18n.text('茉莉 T3Code · v0.1.3 · T3 Code Protocol v2', 'Molly T3Code · v0.1.3 · T3 Code Protocol v2'))
           .fontSize(12)
           .fontColor(ThemeTokens.textTertiary(this.store.isDark))
           .width('100%')
