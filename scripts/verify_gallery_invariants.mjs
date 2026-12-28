@@ -36,8 +36,8 @@ function mustNotMatch(source, label, pattern) {
 mustNotMatch(lightboxCodeOnly, 'Blank() node inside ImageLightbox.ets', /\bBlank\s*\(/);
 
 // 2. Top and Bottom HUD bars are independently positioned siblings
-mustMatch(lightbox, 'Independent top HUD .position({ left: 0, right: 0, top: 0 })', /\.position\(\{\s*left:\s*0,\s*right:\s*0,\s*top:\s*0\s*\}\)/);
-mustMatch(lightbox, 'Independent bottom HUD .position({ left: 0, right: 0, bottom: 0 })', /\.position\(\{\s*left:\s*0,\s*right:\s*0,\s*bottom:\s*0\s*\}\)/);
+mustMatch(lightboxCodeOnly, 'Independent top HUD .position({ left: 0, top: 0 })', /\.position\(\{\s*left:\s*0,\s*(?:right:\s*0,\s*)?top:\s*0\s*\}\)/);
+mustMatch(lightboxCodeOnly, 'Independent bottom HUD .position({ left: 0, bottom: 0 })', /\.position\(\{\s*left:\s*0,\s*(?:right:\s*0,\s*)?bottom:\s*0\s*\}\)/);
 
 // 3. Tap & Pinch gestures live on .parallelGesture(...)
 mustMatch(lightbox, 'Tap & Pinch attached via .parallelGesture(...)', /\.parallelGesture\([\s\S]*?TapGesture[\s\S]*?PinchGesture/);
@@ -150,6 +150,25 @@ if (stageStart < 0 || stageEnd <= stageStart) {
   );
 }
 
+// 15. NEVER use `.position({ left: <non-zero>, right: ... })` in ArkUI — Edges does NOT shrink width like CSS and overflows right edge!
+const etsRoot = path.join(root, 'entry/src/main/ets');
+const walkEts = (dir) => {
+  const out = [];
+  for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, ent.name);
+    if (ent.isDirectory()) out.push(...walkEts(full));
+    else if (ent.name.endsWith('.ets')) out.push(full);
+  }
+  return out;
+};
+for (const file of walkEts(etsRoot)) {
+  const code = fs.readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+  if (/\.position\(\s*\{[^}]*\bleft\s*:\s*(?!0\b)[^,}]*,\s*[^}]*\bright\s*:/.test(code) ||
+      /\.position\(\s*\{[^}]*\bright\s*:\s*[^,}]*,\s*[^}]*\bleft\s*:\s*(?!0\b)/.test(code)) {
+    failures.push(`ArkUI .position({ left: non-zero, right: ... }) right-edge overflow risk in ${path.relative(root, file)}`);
+  }
+}
+
 if (failures.length > 0) {
   console.error('Anti-regression check FAILED:');
   for (const f of failures) {
@@ -158,4 +177,4 @@ if (failures.length > 0) {
   process.exit(1);
 }
 
-console.log('Anti-regression invariants PASSED (14/14 checks, comment-stripped & dual-edge verified).');
+console.log('Anti-regression invariants PASSED (15/15 checks, comment-stripped & dual-edge verified).');

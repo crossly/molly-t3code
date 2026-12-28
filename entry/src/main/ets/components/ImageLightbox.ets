@@ -284,7 +284,7 @@ export struct ImageLightbox {
           })
         }
         .width('100%')
-        .position({ left: 0, right: 0, top: 0 })
+        .position({ left: 0, top: 0 })
         .padding({
           left: 16,
           right: 16,
@@ -334,6 +334,9 @@ export struct ImageLightbox {
             )
               .fontSize(11.5)
               .fontColor('#E6FFFFFF')
+              .maxLines(1)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
+              .constraintSize({ maxWidth: 210 })
 
             Button({ type: ButtonType.Circle }) {
               SymbolGlyph($r('sys.symbol.chevron_right'))
@@ -350,10 +353,11 @@ export struct ImageLightbox {
               this.swiperController.showNext();
             })
           }
+          .padding({ left: 16, right: 16 })
           .justifyContent(FlexAlign.Center)
         }
         .width('100%')
-        .position({ left: 0, right: 0, bottom: 0 })
+        .position({ left: 0, bottom: 0 })
         .padding({ top: 18, bottom: Math.max(18, this.insets.navBarVp + 14) })
         .linearGradient({
           direction: GradientDirection.Top,

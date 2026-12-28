@@ -705,105 +705,119 @@ struct Index {
         })
       }
 
-      // Floating In-App Cross-Thread Notification Banner (compact top-positioned pill; ZERO full-screen Blank overlay!)
+      // Floating In-App Cross-Thread Notification Banner (centered full-width wrapper with HitTestMode.None
+      // so margins never swallow touches, inner card strictly constrained within 12vp side padding & maxWidth 520vp!)
       if (this.store.inAppNotifyVisible) {
-        Row({ space: 10 }) {
-          Row() {
-            SymbolGlyph(
-              this.store.inAppNotifyKind === 'completed'
-                ? $r('sys.symbol.checkmark_circle_fill')
-                : (this.store.inAppNotifyKind === 'error'
-                    ? $r('sys.symbol.exclamationmark_circle_fill')
-                    : (this.store.inAppNotifyKind === 'approval'
-                        ? $r('sys.symbol.exclamationmark_triangle_fill')
-                        : $r('sys.symbol.questionmark_circle')))
-            )
-              .fontSize(16)
-              .fontColor([
+        Row() {
+          Row({ space: 10 }) {
+            Row() {
+              SymbolGlyph(
                 this.store.inAppNotifyKind === 'completed'
-                  ? ThemeTokens.successText(this.store.isDark)
+                  ? $r('sys.symbol.checkmark_circle_fill')
                   : (this.store.inAppNotifyKind === 'error'
-                      ? ThemeTokens.dangerText(this.store.isDark)
-                      : ThemeTokens.warningText(this.store.isDark))
-              ])
-          }
-          .width(32)
-          .height(32)
-          .borderRadius(99)
-          .justifyContent(FlexAlign.Center)
-          .backgroundColor(
-            this.store.inAppNotifyKind === 'completed'
-              ? ThemeTokens.successBg(this.store.isDark)
-              : (this.store.inAppNotifyKind === 'error'
-                  ? ThemeTokens.dangerBg(this.store.isDark)
-                  : ThemeTokens.warningBg(this.store.isDark))
-          )
-          .flexShrink(0)
-
-          Column({ space: 2 }) {
-            Text(this.store.inAppNotifyTitle)
-              .fontSize(13)
-              .fontWeight(600)
-              .fontColor(ThemeTokens.textPrimary(this.store.isDark))
-              .maxLines(1)
-              .textOverflow({ overflow: TextOverflow.Ellipsis })
-            Text(this.store.inAppNotifyBody)
-              .fontSize(12)
-              .fontColor(ThemeTokens.textSecondary(this.store.isDark))
-              .maxLines(2)
-              .textOverflow({ overflow: TextOverflow.Ellipsis })
-          }
-          .alignItems(HorizontalAlign.Start)
-          .layoutWeight(1)
-
-          Text(I18n.text('查看', 'Open'))
-            .fontSize(12)
-            .fontWeight(600)
-            .fontColor(ThemeTokens.accentText(this.store.isDark, this.store.settings.accent))
-            .padding({ left: 9, right: 9, top: 5, bottom: 5 })
-            .borderRadius(999)
-            .backgroundColor(ThemeTokens.accentSoftBg(this.store.isDark, this.store.settings.accent))
+                      ? $r('sys.symbol.exclamationmark_circle_fill')
+                      : (this.store.inAppNotifyKind === 'approval'
+                          ? $r('sys.symbol.exclamationmark_triangle_fill')
+                          : $r('sys.symbol.questionmark_circle')))
+              )
+                .fontSize(16)
+                .fontColor([
+                  this.store.inAppNotifyKind === 'completed'
+                    ? ThemeTokens.successText(this.store.isDark)
+                    : (this.store.inAppNotifyKind === 'error'
+                        ? ThemeTokens.dangerText(this.store.isDark)
+                        : ThemeTokens.warningText(this.store.isDark))
+                ])
+            }
+            .width(32)
+            .height(32)
+            .borderRadius(99)
+            .justifyContent(FlexAlign.Center)
+            .backgroundColor(
+              this.store.inAppNotifyKind === 'completed'
+                ? ThemeTokens.successBg(this.store.isDark)
+                : (this.store.inAppNotifyKind === 'error'
+                    ? ThemeTokens.dangerBg(this.store.isDark)
+                    : ThemeTokens.warningBg(this.store.isDark))
+            )
             .flexShrink(0)
 
-          Row() {
-            SymbolGlyph($r('sys.symbol.xmark'))
+            Column({ space: 2 }) {
+              Text(this.store.inAppNotifyTitle)
+                .fontSize(13)
+                .fontWeight(600)
+                .fontColor(ThemeTokens.textPrimary(this.store.isDark))
+                .maxLines(1)
+                .textOverflow({ overflow: TextOverflow.Ellipsis })
+              Text(this.store.inAppNotifyBody)
+                .fontSize(12)
+                .lineHeight(16.5)
+                .fontColor(ThemeTokens.textSecondary(this.store.isDark))
+                .maxLines(2)
+                .textOverflow({ overflow: TextOverflow.Ellipsis })
+            }
+            .alignItems(HorizontalAlign.Start)
+            .layoutWeight(1)
+
+            Text(I18n.text('查看', 'Open'))
               .fontSize(12)
-              .fontColor([ThemeTokens.textTertiary(this.store.isDark)])
+              .fontWeight(600)
+              .fontColor(ThemeTokens.accentText(this.store.isDark, this.store.settings.accent))
+              .padding({ left: 10, right: 10, top: 5, bottom: 5 })
+              .borderRadius(999)
+              .backgroundColor(ThemeTokens.accentSoftBg(this.store.isDark, this.store.settings.accent))
+              .flexShrink(0)
+
+            Row() {
+              SymbolGlyph($r('sys.symbol.xmark'))
+                .fontSize(12)
+                .fontColor([ThemeTokens.textTertiary(this.store.isDark)])
+            }
+            .width(26)
+            .height(26)
+            .borderRadius(99)
+            .justifyContent(FlexAlign.Center)
+            .flexShrink(0)
+            .hitTestBehavior(HitTestMode.Block)
+            .onClick(() => {
+              this.store.dismissInAppNotification();
+            })
           }
-          .width(24)
-          .height(24)
-          .borderRadius(99)
-          .justifyContent(FlexAlign.Center)
-          .flexShrink(0)
-          .hitTestBehavior(HitTestMode.Block)
+          .width('100%')
+          .constraintSize({ maxWidth: 520 })
+          .alignItems(VerticalAlign.Center)
+          .padding({ left: 12, right: 10, top: 10, bottom: 10 })
+          .borderRadius(18)
+          .backgroundEffect(ThemeTokens.glassPill(this.store.isDark))
+          .border({ width: 0.7, color: ThemeTokens.borderColor(this.store.isDark) })
+          .shadow({
+            radius: 18,
+            color: this.store.isDark ? '#54000000' : '#1C000000',
+            offsetX: 0,
+            offsetY: 6
+          })
           .onClick(() => {
-            this.store.dismissInAppNotification();
+            const tid = this.store.inAppNotifyThreadId;
+            if (tid.length > 0) {
+              this.store.openThreadFromNotification(tid, this.store.inAppNotifyEnvId || this.store.activeEnvironmentId);
+            }
           })
         }
-        .alignItems(VerticalAlign.Center)
-        .position({ left: 12, right: 12, top: this.insets.statusBarVp + 8 })
-        .constraintSize({ maxWidth: 520 })
-        .padding({ left: 12, right: 10, top: 10, bottom: 10 })
-        .borderRadius(18)
-        .backgroundEffect(ThemeTokens.glassPill(this.store.isDark))
-        .border({ width: 0.7, color: ThemeTokens.borderColor(this.store.isDark) })
-        .shadow({ radius: 20, color: '#42000000', offsetX: 0, offsetY: 8 })
+        .width('100%')
+        .padding({ left: 12, right: 12 })
+        .justifyContent(FlexAlign.Center)
+        .position({ left: 0, top: this.insets.statusBarVp + 8 })
+        .hitTestBehavior(HitTestMode.None)
         .transition(
           this.store.settings.reduceMotion
             ? TransitionEffect.IDENTITY
             : TransitionEffect.OPACITY.combine(TransitionEffect.translate({ y: -24 }))
                 .animation({ duration: 220, curve: Curve.FastOutSlowIn })
         )
-        .onClick(() => {
-          const tid = this.store.inAppNotifyThreadId;
-          if (tid.length > 0) {
-            this.store.openThreadFromNotification(tid, this.store.inAppNotifyEnvId || this.store.activeEnvironmentId);
-          }
-        })
       }
 
-      // Floating Feedback Toast (compact top-positioned Row ONLY — NEVER a full-screen Column + Blank,
-      // because Blank keeps HitTestMode.Default in ArkUI and swallows taps across the whole screen including the composer!)
+      // Floating Feedback Toast (compact top-positioned Row ONLY — NEVER a full-screen Column + Blank;
+      // auto-offsets below the notification banner when both are active and clamps width for 360vp narrow phones!)
       if (this.store.toastMessage.length > 0) {
         Row() {
           Row({ space: 8 }) {
@@ -818,23 +832,30 @@ struct Index {
                   ? ThemeTokens.dangerText(this.store.isDark)
                   : ThemeTokens.successText(this.store.isDark)
               ])
+              .flexShrink(0)
             Text(this.store.toastMessage)
               .fontSize(13)
               .fontWeight(FontWeight.Medium)
               .fontColor(ThemeTokens.textPrimary(this.store.isDark))
               .maxLines(2)
               .textOverflow({ overflow: TextOverflow.Ellipsis })
-              .constraintSize({ maxWidth: 320 })
+              .constraintSize({ maxWidth: Math.min(360, Math.max(180, this.insets.widthVp - 92)) })
           }
           .padding({ left: 14, right: 14, top: 10, bottom: 10 })
           .borderRadius(ThemeTokens.RADIUS_PILL)
           .backgroundEffect(ThemeTokens.glassPill(this.store.isDark))
           .border({ width: 0.7, color: ThemeTokens.borderColor(this.store.isDark) })
-          .shadow({ radius: 16, color: '#33000000', offsetX: 0, offsetY: 6 })
+          .shadow({
+            radius: 16,
+            color: this.store.isDark ? '#4C000000' : '#1A000000',
+            offsetX: 0,
+            offsetY: 6
+          })
         }
         .width('100%')
+        .padding({ left: 16, right: 16 })
         .justifyContent(FlexAlign.Center)
-        .position({ left: 0, right: 0, top: this.insets.statusBarVp + 12 })
+        .position({ left: 0, top: this.insets.statusBarVp + (this.store.inAppNotifyVisible ? 88 : 12) })
         .hitTestBehavior(HitTestMode.None)
       }
     }
