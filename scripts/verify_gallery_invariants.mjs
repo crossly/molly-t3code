@@ -176,6 +176,20 @@ for (const file of walkEts(etsRoot)) {
   }
 }
 
+// 16. Composer Send button & T3AppStore.sendMessage MUST enforce rapid-tap dedup and native TextArea reset
+const composerPath = path.join(root, 'entry/src/main/ets/components/ThreadComposer.ets');
+const composerCodeOnly = fs.readFileSync(composerPath, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+mustMatch(
+  composerCodeOnly,
+  'ThreadComposer enforces rapid-tap send cooldown + dual TextAreaController epoch reset',
+  /lastSendClickMs[\s\S]*?stopEditing\(\)[\s\S]*?composerEpoch\+\+/
+);
+mustMatch(
+  storeCodeOnly,
+  'T3AppStore.sendMessage enforces identical-payload duplicate guard (lastSendFingerprint)',
+  /sendMessage\([\s\S]*?lastSendFingerprint/
+);
+
 if (failures.length > 0) {
   console.error('Anti-regression check FAILED:');
   for (const f of failures) {
@@ -184,4 +198,4 @@ if (failures.length > 0) {
   process.exit(1);
 }
 
-console.log('Anti-regression invariants PASSED (15/15 checks, comment-stripped & dual-edge verified).');
+console.log('Anti-regression invariants PASSED (16/16 checks, comment-stripped & dual-edge verified).');

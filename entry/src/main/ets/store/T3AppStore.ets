@@ -493,6 +493,10 @@ export class T3AppStore {
   private pendingOAuthSignInId: string = '';
   private completingOAuthInFlight: boolean = false;
 
+  private lastSendThreadId: string = '';
+  private lastSendFingerprint: string = '';
+  private lastSendAtMs: number = 0;
+
   // Native HarmonyOS PromptAction toast presenter (registered by Index.ets via UIContext)
   private toastPresenter: ((message: string, isError: boolean) => void) | null = null;
   private pendingEarlyToastMessage: string = '';
@@ -839,6 +843,9 @@ export class T3AppStore {
     this.toastPresenter = null;
     this.pendingEarlyToastMessage = '';
     this.pendingEarlyToastIsError = false;
+    this.lastSendThreadId = '';
+    this.lastSendFingerprint = '';
+    this.lastSendAtMs = 0;
     this.clearTimelineThrottleTimers();
     if (this.rpcClient !== null) {
       this.rpcClient.disconnect();
@@ -12422,19 +12429,39 @@ export class T3AppStore {
     }
   }
 
-  sendMessage(rawText: string, queueIfBusy: boolean = false): void {
-    const text = rawText.trim();
+  sendMessage(rawText: string, queueIfBusy: boolean = false): boolean {
+    const text = (rawText ?? '').trim();
     const attached = this.composerAttachments.slice();
     const th = this.activeThread();
     if ((text.length === 0 && attached.length === 0) || th === null) {
-      return;
+      return false;
     }
     const env = this.activeEnvironment();
     if (env === null || this.rpcClient === null || !this.rpcClient.isConnected()) {
       this.showToast(I18n.text('主机未连接，请先连接主机后再发送消息', 'Host offline — connect to a host first'), true);
       this.showConnectionsSheet = true;
-      return;
+      return false;
     }
+
+    // Idempotent rapid-tap duplicate guard: prevents double-tap / IME echo from dispatching
+    // an identical second message straight into Queue while the first turn just started.
+    const attSig = attached.map((a: ComposerAttachment) => `${a.uri}|${a.name}|${a.sizeBytes}`).join(';');
+    const fingerprint = `${text}\0${attSig}`;
+    const now = Date.now();
+    if (
+      this.lastSendThreadId === th.id &&
+      this.lastSendFingerprint === fingerprint &&
+      now - this.lastSendAtMs < 1500
+    ) {
+      this.composerText = '';
+      this.editingRevertedHint = '';
+      this.draftsByThread.delete(th.id);
+      this.composerAttachments = [];
+      return false;
+    }
+    this.lastSendThreadId = th.id;
+    this.lastSendFingerprint = fingerprint;
+    this.lastSendAtMs = now;
 
     const prevStatus = th.status;
     const isQueuedSend = prevStatus === 'working' && queueIfBusy;
@@ -12487,6 +12514,7 @@ export class T3AppStore {
     }
 
     this.dispatchRemoteMessageWithUploads(th, userMsg, text, attached, isQueuedSend, prevStatus, optimisticQueueId);
+    return true;
   }
 
   private rollbackFailedSend(
@@ -12523,6 +12551,11 @@ export class T3AppStore {
       if (attached.length > 0 && this.composerAttachments.length === 0) {
         this.composerAttachments = attached.slice();
       }
+    }
+    // Allow immediate retry after a failed send
+    if (this.lastSendThreadId === th.id) {
+      this.lastSendAtMs = 0;
+      this.lastSendFingerprint = '';
     }
     this.showToast(reason, true);
   }

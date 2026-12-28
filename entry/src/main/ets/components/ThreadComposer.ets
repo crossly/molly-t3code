@@ -150,15 +150,95 @@ export struct ThreadComposer {
   @Local pickingBusy: boolean = false;
   @Local voiceListening: boolean = false;
   @Local voiceWaveTick: number = 0;
+  @Local composerEpoch: number = 0;
 
+  private composerControllerA: TextAreaController = new TextAreaController();
+  private composerControllerB: TextAreaController = new TextAreaController();
   private voiceBaseDraft: string = '';
   private voiceWaveTimer: number = -1;
+  private voiceSessionSeq: number = 0;
+  private sendBusyLock: boolean = false;
+  private lastSendClickMs: number = 0;
+  private lastSentSnapshot: string = '';
+  private suppressStaleOnChangeUntilMs: number = 0;
   private isDestroyed: boolean = false;
+
+  private activeComposerController(): TextAreaController {
+    return this.composerEpoch % 2 === 0 ? this.composerControllerA : this.composerControllerB;
+  }
+
+  private activeComposerInputId(): string {
+    return this.composerEpoch % 2 === 0 ? 't3_composer_textarea_0' : 't3_composer_textarea_1';
+  }
 
   private focusComposerInput(): void {
     try {
-      this.getUIContext().getFocusController().requestFocus('t3_composer_textarea');
+      this.getUIContext().getFocusController().requestFocus(this.activeComposerInputId());
     } catch (_e) {}
+  }
+
+  private handleComposerTextChange(val: string, slot: number): void {
+    // 1. Any callback coming from a retired TextArea slot after composerEpoch swap is 100% stale
+    if (slot !== (this.composerEpoch % 2)) {
+      return;
+    }
+    // 2. Drop exact full-text stale echo if IME flushes within 250ms of clearing composerText
+    if (
+      this.store.composerText.length === 0 &&
+      Date.now() < this.suppressStaleOnChangeUntilMs &&
+      val.length > 0 &&
+      val === this.lastSentSnapshot
+    ) {
+      return;
+    }
+    this.store.setComposerDraft(val);
+  }
+
+  private handleSendClick(): void {
+    const now = Date.now();
+    if (this.sendBusyLock || now - this.lastSendClickMs < 400) {
+      return;
+    }
+    const textToSend = this.store.composerText;
+    const wasWorking = this.isWorking();
+    if (textToSend.trim().length === 0 && this.store.composerAttachments.length === 0) {
+      return;
+    }
+
+    this.sendBusyLock = true;
+    try {
+      if (this.store.composerAttachmentMenuOpen) {
+        this.store.composerAttachmentMenuOpen = false;
+      }
+      if (this.voiceListening) {
+        // Invalidate session BEFORE stop() so trailing async ASR final frames cannot resurrect sent text
+        this.voiceSessionSeq++;
+        this.voiceListening = false;
+        this.stopVoiceWave();
+        VoiceInputManager.instance().stop().catch((_e: Error) => {});
+      }
+
+      // Record suppression window before send/stopEditing so any synchronous IME commit echo is dropped
+      this.lastSendClickMs = now;
+      this.lastSentSnapshot = textToSend;
+      this.suppressStaleOnChangeUntilMs = now + 250;
+
+      const dispatched = this.store.sendMessage(textToSend, wasWorking);
+      if (dispatched || this.store.composerText.length === 0) {
+        // Terminate active IME preview session and swap to a pristine TextArea instance so
+        // native TextFieldPattern / Celia IME buffers can NEVER leave sent text behind on screen.
+        try {
+          this.activeComposerController().stopEditing();
+        } catch (_e) {}
+        this.composerEpoch++;
+      } else {
+        // Offline / rejected send: lift suppression so user can keep editing immediately
+        this.lastSendClickMs = 0;
+        this.suppressStaleOnChangeUntilMs = 0;
+      }
+    } finally {
+      this.sendBusyLock = false;
+    }
   }
 
   aboutToAppear(): void {
@@ -167,6 +247,7 @@ export struct ThreadComposer {
 
   aboutToDisappear(): void {
     this.isDestroyed = true;
+    this.voiceSessionSeq++;
     if (this.store.composerAttachmentMenuOpen) {
       this.store.composerAttachmentMenuOpen = false;
     }
@@ -184,6 +265,7 @@ export struct ThreadComposer {
         this.store.composerAttachmentMenuOpen = false;
       }
       if (this.voiceListening) {
+        this.voiceSessionSeq++;
         this.stopVoiceWave();
         VoiceInputManager.instance().cancel().catch((_e: Error) => {});
         this.voiceListening = false;
@@ -218,12 +300,13 @@ export struct ThreadComposer {
       VoiceInputManager.instance().stop().catch((_e: Error) => {});
       return;
     }
+    const sessionId = ++this.voiceSessionSeq;
     this.voiceBaseDraft = this.store.composerText;
     this.startVoiceWave();
     VoiceInputManager.instance().start(
       this.store.getAbilityContext(),
       (spoken: string, _isFinal: boolean) => {
-        if (this.isDestroyed) {
+        if (this.isDestroyed || sessionId !== this.voiceSessionSeq) {
           return;
         }
         const base = this.voiceBaseDraft;
@@ -231,7 +314,7 @@ export struct ThreadComposer {
         this.store.setComposerDraft(`${base}${sep}${spoken}`);
       },
       (listening: boolean, err: string) => {
-        if (this.isDestroyed) {
+        if (this.isDestroyed || sessionId !== this.voiceSessionSeq) {
           return;
         }
         this.voiceListening = listening;
@@ -243,7 +326,7 @@ export struct ThreadComposer {
         }
       }
     ).catch((_e: Error) => {
-      if (this.isDestroyed) {
+      if (this.isDestroyed || sessionId !== this.voiceSessionSeq) {
         return;
       }
       this.voiceListening = false;
@@ -252,6 +335,7 @@ export struct ThreadComposer {
   }
 
   private cancelVoiceDictation(): void {
+    this.voiceSessionSeq++;
     this.voiceListening = false;
     this.stopVoiceWave();
     VoiceInputManager.instance().cancel().catch((_e: Error) => {});
@@ -805,29 +889,56 @@ export struct ThreadComposer {
           .width('100%')
         }
 
-        // Prompt Editor (generous tap zone + explicit focus fallback so tapping anywhere in the input area opens the keyboard immediately)
+        // Prompt Editor (generous tap zone + explicit focus fallback; dual-slot epoch swap guarantees
+        // 100% native TextArea + IME preview-text reset after send with zero controller collision)
         Column() {
-          TextArea({
-            text: this.store.composerText,
-            placeholder: this.composerPlaceholder()
-          })
-            .id('t3_composer_textarea')
-            .width('100%')
-            .constraintSize({ minHeight: 42, maxHeight: 124 })
-            .fontSize(this.composerFontSize())
-            .lineHeight(Math.round(this.composerFontSize() * 1.42 * 10) / 10)
-            .fontColor(ThemeTokens.textPrimary(this.store.isDark))
-            .placeholderColor(ThemeTokens.placeholderColor(this.store.isDark))
-            .backgroundColor(Color.Transparent)
-            .padding({ left: 4, right: 4, top: 6, bottom: 6 })
-            .onFocus(() => {
-              if (this.store.composerAttachmentMenuOpen) {
-                this.store.composerAttachmentMenuOpen = false;
-              }
+          if (this.composerEpoch % 2 === 0) {
+            TextArea({
+              text: this.store.composerText,
+              placeholder: this.composerPlaceholder(),
+              controller: this.composerControllerA
             })
-            .onChange((val: string) => {
-              this.store.setComposerDraft(val);
+              .id('t3_composer_textarea_0')
+              .width('100%')
+              .constraintSize({ minHeight: 42, maxHeight: 124 })
+              .fontSize(this.composerFontSize())
+              .lineHeight(Math.round(this.composerFontSize() * 1.42 * 10) / 10)
+              .fontColor(ThemeTokens.textPrimary(this.store.isDark))
+              .placeholderColor(ThemeTokens.placeholderColor(this.store.isDark))
+              .backgroundColor(Color.Transparent)
+              .padding({ left: 4, right: 4, top: 6, bottom: 6 })
+              .onFocus(() => {
+                if (this.store.composerAttachmentMenuOpen) {
+                  this.store.composerAttachmentMenuOpen = false;
+                }
+              })
+              .onChange((val: string) => {
+                this.handleComposerTextChange(val, 0);
+              })
+          } else {
+            TextArea({
+              text: this.store.composerText,
+              placeholder: this.composerPlaceholder(),
+              controller: this.composerControllerB
             })
+              .id('t3_composer_textarea_1')
+              .width('100%')
+              .constraintSize({ minHeight: 42, maxHeight: 124 })
+              .fontSize(this.composerFontSize())
+              .lineHeight(Math.round(this.composerFontSize() * 1.42 * 10) / 10)
+              .fontColor(ThemeTokens.textPrimary(this.store.isDark))
+              .placeholderColor(ThemeTokens.placeholderColor(this.store.isDark))
+              .backgroundColor(Color.Transparent)
+              .padding({ left: 4, right: 4, top: 6, bottom: 6 })
+              .onFocus(() => {
+                if (this.store.composerAttachmentMenuOpen) {
+                  this.store.composerAttachmentMenuOpen = false;
+                }
+              })
+              .onChange((val: string) => {
+                this.handleComposerTextChange(val, 1);
+              })
+          }
         }
         .width('100%')
         .onClick(() => {
@@ -1053,6 +1164,10 @@ export struct ThreadComposer {
             .flexShrink(0)
             .backgroundColor(ThemeTokens.prominentActionBg(this.store.isDark))
             .onClick(() => {
+              // Guard against accidental second tap hitting the Stop square right after Send
+              if (Date.now() - this.lastSendClickMs < 550) {
+                return;
+              }
               this.store.interruptActiveThread();
             })
           } else {
@@ -1075,15 +1190,7 @@ export struct ThreadComposer {
             )
             .enabled(this.canSend())
             .onClick(() => {
-              if (this.store.composerAttachmentMenuOpen) {
-                this.store.composerAttachmentMenuOpen = false;
-              }
-              if (this.voiceListening) {
-                this.voiceListening = false;
-                this.stopVoiceWave();
-                VoiceInputManager.instance().stop().catch((_e: Error) => {});
-              }
-              this.store.sendMessage(this.store.composerText, this.isWorking());
+              this.handleSendClick();
             })
           }
         }
