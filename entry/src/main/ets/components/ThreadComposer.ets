@@ -265,7 +265,7 @@ export struct ThreadComposer {
       if (this.store.composerAttachmentMenuOpen) {
         this.store.composerAttachmentMenuOpen = false;
       }
-      if (this.voiceListening) {
+      if (this.voiceListening || this.voiceWaveTimer !== -1) {
         this.voiceSessionSeq++;
         this.stopVoiceWave();
         VoiceInputManager.instance().cancel().catch((_e: Error) => {});
@@ -279,7 +279,7 @@ export struct ThreadComposer {
     if (this.store.composerAttachmentMenuOpen) {
       this.store.composerAttachmentMenuOpen = false;
     }
-    if (this.voiceListening) {
+    if (this.voiceListening || this.voiceWaveTimer !== -1) {
       this.voiceSessionSeq++;
       this.stopVoiceWave();
       VoiceInputManager.instance().cancel().catch((_e: Error) => {});

@@ -648,6 +648,9 @@ export class T3RpcClient {
       return;
     }
     if (Date.now() - this.lastInboundAt < 1000) {
+      if (this.pingTimer === -1) {
+        this.startHeartbeat(this.connectSeq);
+      }
       return;
     }
     const seq = this.connectSeq;

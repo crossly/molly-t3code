@@ -2730,7 +2730,8 @@ export class T3AppStore {
       this.scheduleDraftFlush();
       this.editingRevertedHint = '';
       this.composerAttachmentMenuOpen = false;
-      // Release any hung resync lock from the previous thread so the newly selected thread can resync immediately
+      // Release any hung resync lock & pending timer from the previous thread so the newly selected thread can resync immediately
+      this.threadResyncTimer = this.clearTimer(this.threadResyncTimer);
       this.threadResyncSeq++;
       this.threadResyncInFlight = false;
       this.threadResyncPendingAfterInFlight = false;
@@ -6119,6 +6120,8 @@ export class T3AppStore {
             this.localServersStreamId = '';
             this.projectClonesStreamId = '';
             this.threadStreamAcked = false;
+            this.threadResyncTimer = this.clearTimer(this.threadResyncTimer);
+            this.shellResyncTimer = this.clearTimer(this.shellResyncTimer);
             this.threadResyncSeq++;
             this.shellResyncSeq++;
             this.threadResyncInFlight = false;
