@@ -439,13 +439,10 @@ struct CompactionNoticeView {
             .fontColor([ThemeTokens.dangerText(this.store.isDark)])
             .flexShrink(0)
         } else {
-          Image($r('app.media.ic_compact_arrows'))
-            .width(14)
-            .height(14)
-            .objectFit(ImageFit.Contain)
-            .renderMode(ImageRenderMode.Template)
-            .fillColor(ThemeTokens.textSecondary(this.store.isDark))
-            .opacity(0.82)
+          SymbolGlyph($r('sys.symbol.arrow_down_right_and_arrow_up_left'))
+            .fontSize(14)
+            .fontColor([ThemeTokens.textSecondary(this.store.isDark)])
+            .opacity(0.85)
             .flexShrink(0)
         }
 

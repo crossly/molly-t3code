@@ -85,15 +85,15 @@ export function reasoningEffortShortLabel(ef: ReasoningEffort): string {
 
 export function runtimeModeIcon(mode: RuntimeMode): Resource {
   if (mode === 'approval-required') {
-    return $r('app.media.ic_perm_supervised');
+    return $r('sys.symbol.lock');
   }
   if (mode === 'auto-accept-edits') {
-    return $r('app.media.ic_perm_auto_edits');
+    return $r('sys.symbol.pencil_line');
   }
   if (mode === 'auto') {
-    return $r('app.media.ic_perm_auto');
+    return $r('sys.symbol.checkmark_shield');
   }
-  return $r('app.media.ic_perm_full_access');
+  return $r('sys.symbol.bolt_shield');
 }
 
 /**
@@ -121,15 +121,13 @@ export struct RuntimeModePicker {
       Row({ space: 2 }) {
         ForEach(ALL_RUNTIME_MODES, (mode: RuntimeMode) => {
           Row() {
-            Image(runtimeModeIcon(mode))
-              .width(18)
-              .height(18)
-              .objectFit(ImageFit.Contain)
-              .fillColor(
+            SymbolGlyph(runtimeModeIcon(mode))
+              .fontSize(18)
+              .fontColor([
                 this.selected === mode
                   ? ThemeTokens.textPrimary(this.isDark)
                   : ThemeTokens.textSecondary(this.isDark)
-              )
+              ])
           }
           .layoutWeight(1)
           .height(this.compact ? 34 : 38)

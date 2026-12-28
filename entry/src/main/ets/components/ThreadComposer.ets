@@ -943,11 +943,9 @@ export struct ThreadComposer {
 
               // 4-Tier Permission Badge Pill (at-a-glance Supervised / Auto edits / Auto / Full visibility)
               Row({ space: 4 }) {
-                Image(runtimeModeIcon(this.activeRuntimeMode()))
-                  .width(13.5)
-                  .height(13.5)
-                  .objectFit(ImageFit.Contain)
-                  .fillColor(this.permissionIconTint(this.activeRuntimeMode()))
+                SymbolGlyph(runtimeModeIcon(this.activeRuntimeMode()))
+                  .fontSize(13.5)
+                  .fontColor([this.permissionIconTint(this.activeRuntimeMode())])
 
                 if (this.showPermissionLabel(this.activeRuntimeMode())) {
                   Text(runtimeModeShortLabel(this.activeRuntimeMode()))
