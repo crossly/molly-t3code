@@ -54,17 +54,20 @@ mustMatch(lightbox, '@Monitor(\'store.lightboxImages\') syncs swiperController.c
 // 7. Frame-0 synchronous gallery collection in T3AppStore
 mustMatch(store, 'openThreadImageGallery collects cached/direct images synchronously on Frame 0', /openThreadImageGallery[\s\S]*?collectThreadGalleryCandidates[\s\S]*?peekCandidateReadyUrl/);
 
-// 8. App feedback Toast uses HarmonyOS native PromptAction.showToast (no custom toastMessage overlay or Blank() inside In-App Banner)
+// 8. App feedback Toast uses HarmonyOS native PromptAction.showToast (comment-stripped; no custom toast overlay or Blank() inside In-App Banner)
 const indexPath = path.join(root, 'entry/src/main/ets/pages/Index.ets');
 const indexSrc = fs.readFileSync(indexPath, 'utf8');
+const indexCodeOnly = indexSrc.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+const storeCodeOnly = store.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
 mustMatch(
-  indexSrc,
+  indexCodeOnly,
   'Index.ets delegates showToast to native UIContext.getPromptAction().showToast',
   /getUIContext\(\)\.getPromptAction\(\)\.showToast\(/
 );
-mustNotMatch(indexSrc, 'Legacy custom toastMessage overlay in Index.ets', /toastMessage/);
-const notifySliceIdx = indexSrc.indexOf('this.store.inAppNotifyVisible');
-const notifySlice = notifySliceIdx >= 0 ? indexSrc.slice(notifySliceIdx) : '';
+mustNotMatch(indexCodeOnly, 'Legacy custom toastMessage overlay in Index.ets', /\btoastMessage\b/);
+mustNotMatch(storeCodeOnly, 'Legacy custom toast state in T3AppStore.ets', /\b(?:toastMessage|toastIsError|toastTimer)\b/);
+const notifySliceIdx = indexCodeOnly.indexOf('this.store.inAppNotifyVisible');
+const notifySlice = notifySliceIdx >= 0 ? indexCodeOnly.slice(notifySliceIdx) : '';
 mustNotMatch(notifySlice, 'Full-screen Blank() inside Index.ets In-App Notification Banner', /\bBlank\s*\(/);
 
 // 9. Clerk OAuth rotating_token_nonce MUST use GET reload, never POST /v1/client/sign_ins
@@ -107,7 +110,6 @@ mustMatch(
 );
 
 // 13. Index.ets modal wrapper Columns MUST NOT set HitTestMode.Block (in ArkUI, Block disables ALL descendant hits!)
-const indexCodeOnly = indexSrc.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
 const modalNames = [
   'InspectorPanel',
   'T3AccountSheet',
@@ -156,7 +158,7 @@ if (stageStart < 0 || stageEnd <= stageStart) {
   );
 }
 
-// 15. NEVER use `.position({ left: <non-zero>, right: ... })` in ArkUI — Edges does NOT shrink width like CSS and overflows right edge!
+// 15. NEVER pair left+right (or start+end) in ArkUI .position({ ... }) — Edges does NOT shrink width like CSS and overflows right edge!
 const etsRoot = path.join(root, 'entry/src/main/ets');
 const walkEts = (dir) => {
   const out = [];
@@ -169,9 +171,8 @@ const walkEts = (dir) => {
 };
 for (const file of walkEts(etsRoot)) {
   const code = fs.readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
-  if (/\.position\(\s*\{[^}]*\bleft\s*:\s*(?!0\b)[^,}]*,\s*[^}]*\bright\s*:/.test(code) ||
-      /\.position\(\s*\{[^}]*\bright\s*:\s*[^,}]*,\s*[^}]*\bleft\s*:\s*(?!0\b)/.test(code)) {
-    failures.push(`ArkUI .position({ left: non-zero, right: ... }) right-edge overflow risk in ${path.relative(root, file)}`);
+  if (/\.position\(\s*\{[^}]*(?:\bleft\s*:[^}]*\bright\s*:|\bright\s*:[^}]*\bleft\s*:|\bstart\s*:[^}]*\bend\s*:|\bend\s*:[^}]*\bstart\s*:)/.test(code)) {
+    failures.push(`ArkUI .position({ left/start + right/end }) dual-edge overflow risk in ${path.relative(root, file)}`);
   }
 }
 

@@ -289,20 +289,69 @@ export struct ConnectionsSheet {
     }
   }
 
-  private applyPastedPairingText(text: string): void {
-    if (text && text.trim().length > 0) {
-      const parsed = PairingParser.parsePairingUrl(text);
-      if (parsed.host.length > 0) {
-        this.hostInput = parsed.host;
+  private applyPastedPairingText(text: string, hasNonTextRecords: boolean = false): void {
+    const trimmed = (text || '').trim();
+    if (trimmed.length === 0) {
+      if (hasNonTextRecords) {
+        this.manualFormExpanded = true;
+        this.store.showToast(I18n.text('剪贴板中无文本配对信息', 'No text pairing info in clipboard'));
+      } else {
+        this.store.showToast(I18n.text('剪贴板为空', 'Clipboard is empty'));
       }
-      if (parsed.code.length > 0) {
-        this.codeInput = parsed.code;
-      }
-      this.manualFormExpanded = true;
-      this.store.showToast(I18n.text('已解析剪贴板中的配对信息', 'Parsed pairing link from clipboard'));
-    } else {
-      this.store.showToast(I18n.text('剪贴板为空', 'Clipboard is empty'));
+      return;
     }
+
+    // Pure one-time pairing code / token (e.g. "8F3K9A"): fill codeInput without clobbering a pre-filled LAN host
+    const lower = trimmed.toLowerCase();
+    if (
+      lower !== 'localhost' &&
+      trimmed.indexOf('://') < 0 &&
+      trimmed.indexOf('.') < 0 &&
+      trimmed.indexOf(':') < 0 &&
+      trimmed.indexOf('/') < 0 &&
+      /^[A-Za-z0-9_-]{4,128}$/.test(trimmed)
+    ) {
+      this.codeInput = trimmed;
+      this.manualFormExpanded = true;
+      this.store.showToast(I18n.text('已填入剪贴板中的配对码', 'Filled pairing code from clipboard'));
+      return;
+    }
+
+    let candidate = trimmed;
+    if (/\s/.test(candidate)) {
+      const embedded = candidate.match(/(?:https?|t3code|t3code-dev|t3code-preview|molly-t3):\/\/[^\s"'<>]+/i);
+      if (embedded && embedded[0]) {
+        candidate = embedded[0];
+      } else {
+        this.manualFormExpanded = true;
+        this.store.showToast(I18n.text('剪贴板内容不是有效的配对地址', 'Clipboard text is not a valid pairing address'), true);
+        return;
+      }
+    }
+
+    const parsed = PairingParser.parsePairingUrl(candidate);
+    const hostBody = parsed.host.replace(/^https?:\/\//i, '').split('/')[0];
+    const looksLikeHost =
+      hostBody.length > 0 &&
+      (hostBody.toLowerCase() === 'localhost' ||
+        hostBody.toLowerCase().startsWith('localhost:') ||
+        hostBody.indexOf('.') >= 0 ||
+        hostBody.indexOf(':') >= 0);
+
+    if (!looksLikeHost && parsed.code.length === 0) {
+      this.manualFormExpanded = true;
+      this.store.showToast(I18n.text('剪贴板内容不是有效的配对地址', 'Clipboard text is not a valid pairing address'), true);
+      return;
+    }
+
+    if (looksLikeHost) {
+      this.hostInput = parsed.host;
+    }
+    if (parsed.code.length > 0) {
+      this.codeInput = parsed.code;
+    }
+    this.manualFormExpanded = true;
+    this.store.showToast(I18n.text('已解析剪贴板中的配对信息', 'Parsed pairing link from clipboard'));
   }
 
   @Builder
@@ -1211,7 +1260,8 @@ export struct ConnectionsSheet {
                 })
 
                 // Action 2: Paste Pairing Link (HarmonyOS Security Component PasteButton — zero READ_PASTEBOARD permission,
-                // NO clipping wrapper, explicit ButtonType.Normal so borderRadius(14) & authorization always succeed)
+                // NO clipping wrapper, explicit ButtonType.Normal + tight padding + vp fontSize so system font scaling
+                // and 320vp split/floating windows never trigger TEMPORARY_AUTHORIZATION_FAILED)
                 Column() {
                   PasteButton({
                     icon: PasteIconStyle.LINES,
@@ -1220,9 +1270,10 @@ export struct ConnectionsSheet {
                   })
                     .width('100%')
                     .height(60)
+                    .padding({ left: 8, right: 8, top: 6, bottom: 6 })
                     .layoutDirection(SecurityComponentLayoutDirection.VERTICAL)
                     .textIconSpace(5)
-                    .fontSize(12)
+                    .fontSize('12vp')
                     .fontWeight(FontWeight.Medium)
                     .iconSize(16)
                     .fontColor(ThemeTokens.textPrimary(this.store.isDark))
@@ -1239,7 +1290,26 @@ export struct ConnectionsSheet {
                       }
                       try {
                         pasteboard.getSystemPasteboard().getData().then((data: pasteboard.PasteData) => {
-                          this.applyPastedPairingText(data.getPrimaryText());
+                          let raw = '';
+                          try {
+                            raw = data.getPrimaryText() || '';
+                          } catch (_e) {}
+                          if (raw.trim().length === 0) {
+                            try {
+                              raw = data.getPrimaryUri() || '';
+                            } catch (_e) {}
+                          }
+                          let recordCount = 0;
+                          try {
+                            recordCount = data.getRecordCount();
+                            if (raw.trim().length === 0 && recordCount > 0) {
+                              const rec = data.getRecord(0);
+                              if (rec) {
+                                raw = rec.toPlainText() || '';
+                              }
+                            }
+                          } catch (_e) {}
+                          this.applyPastedPairingText(raw, recordCount > 0);
                         }).catch((_e: Error) => {
                           this.manualFormExpanded = true;
                           this.store.showToast(I18n.text('请在下方输入框中长按粘贴', 'Long-press the input field below to paste'));

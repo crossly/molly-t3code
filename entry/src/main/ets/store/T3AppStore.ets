@@ -836,6 +836,9 @@ export class T3AppStore {
     this.prSearchTimer = this.clearTimer(this.prSearchTimer);
     this.issueSearchTimer = this.clearTimer(this.issueSearchTimer);
     this.inAppNotifyTimer = this.clearTimer(this.inAppNotifyTimer);
+    this.toastPresenter = null;
+    this.pendingEarlyToastMessage = '';
+    this.pendingEarlyToastIsError = false;
     this.clearTimelineThrottleTimers();
     if (this.rpcClient !== null) {
       this.rpcClient.disconnect();
@@ -14109,7 +14112,7 @@ export class T3AppStore {
     const lines: string[] = [];
     lines.push('=== Molly T3Code Diagnostics Report ===');
     lines.push(`Generated: ${new Date().toISOString()}`);
-    lines.push(`App: Molly T3Code v0.1.1 (Protocol v2)`);
+    lines.push(`App: Molly T3Code v0.1.2 (Protocol v2)`);
     lines.push(`Viewport: ${viewportSummary}`);
     lines.push(`Host: ${env !== null ? `${env.label} (${env.status})` : 'None (offline)'}`);
     const activeUrl = env !== null && env.hostUrl.length > 0
@@ -14148,10 +14151,11 @@ export class T3AppStore {
   }
 
   showToast(message: string, isError: boolean = false): void {
-    const text = message.trim();
-    if (text.length === 0) {
+    const raw = (message ?? '').replace(/\s+/g, ' ').trim();
+    if (raw.length === 0) {
       return;
     }
+    const text = raw.length > 140 ? `${raw.substring(0, 139)}…` : raw;
     if (this.toastPresenter !== null) {
       this.toastPresenter(text, isError);
     } else {

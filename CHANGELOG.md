@@ -2,6 +2,20 @@
 
 All notable changes to **Molly T3Code（茉莉 T3Code）** are documented in this file.
 
+## v0.1.2 (2026-12-28)
+
+### Highlights
+- **Native HarmonyOS `PromptAction.showToast` & Theme Synchronization**:
+  - Migrated all app feedback toasts (`store.showToast`) from custom floating ArkUI pills to native `UIContext.getPromptAction().showToast(...)` for system-grade dark/light styling, soft-keyboard avoidance, accessibility font scaling, and cross-device safe-area compatibility.
+  - Synchronized manual Light / Dark / System appearance switching with `ApplicationContext.setColorMode(...)` so native toasts and system menus always match the active app theme.
+  - Added 140-character safety clamping for verbose error strings and full toast presenter/queue cleanup in `T3AppStore.destroy()`.
+- **AppGallery-Compliant `PasteButton` Hardening**:
+  - Removed clipping/bordered wrappers around HarmonyOS `PasteButton`, explicitly set `ButtonType.Normal`, `SecurityComponentLayoutDirection.VERTICAL`, tight padding, and fixed `12vp` font sizing to prevent `TEMPORARY_AUTHORIZATION_FAILED` under large system fonts or 320vp split/floating windows.
+  - Hardened clipboard parsing to support URI/record fallback, pure one-time pairing codes (without clobbering a pre-filled LAN host), and embedded pairing URLs while rejecting arbitrary non-pairing text cleanly.
+- **Floating Overlay & Lightbox Polish**:
+  - Fixed top In-App Notification Banner right-edge overflow on phones / Pura X and centering on tablets by replacing ArkUI dual-edge `.position({ left, right })` with a centered full-width `HitTestMode.None` container, and expanded the banner close button hit target to `32×32vp`.
+  - Made `ImageLightbox` bottom caption width responsive down to `320vp` split/floating windows and strengthened static anti-regression invariants (15/15 checks).
+
 ## v0.1.1 (2026-12-28)
 
 ### Highlights

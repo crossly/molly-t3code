@@ -783,8 +783,9 @@ struct Index {
                 .fontSize(12)
                 .fontColor([ThemeTokens.textTertiary(this.store.isDark)])
             }
-            .width(26)
-            .height(26)
+            .width(32)
+            .height(32)
+            .margin({ right: -4 })
             .borderRadius(99)
             .justifyContent(FlexAlign.Center)
             .flexShrink(0)

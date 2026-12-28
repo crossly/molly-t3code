@@ -336,7 +336,7 @@ export struct ImageLightbox {
               .fontColor('#E6FFFFFF')
               .maxLines(1)
               .textOverflow({ overflow: TextOverflow.Ellipsis })
-              .constraintSize({ maxWidth: 210 })
+              .constraintSize({ maxWidth: Math.min(210, Math.max(80, this.insets.widthVp - 152)) })
 
             Button({ type: ButtonType.Circle }) {
               SymbolGlyph($r('sys.symbol.chevron_right'))

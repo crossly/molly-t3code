@@ -26,6 +26,7 @@ export default class EntryAbility extends UIAbility {
   private deferredInitTimer: number = -1;
   private handInitTimer: number = -1;
   private latestHoldingState: HoldingHandState = 'unknown';
+  private lastAppliedAppColorMode: ConfigurationConstant.ColorMode | null = null;
   private destroyed: boolean = false;
 
   private foldStatusCb: (status: display.FoldStatus) => void = (status: display.FoldStatus) => {
@@ -67,6 +68,7 @@ export default class EntryAbility extends UIAbility {
     this.captureNotificationTarget(want);
     T3AppStore.instance().initFast(this.context);
     T3AppStore.instance().setThemeChangeListener((dark: boolean) => {
+      this.applyApplicationColorMode(T3AppStore.instance().settings.appearance);
       this.applySystemBarColors(dark);
     });
     T3AppStore.instance().setHandAdaptiveListener((enabled: boolean) => {
@@ -191,7 +193,7 @@ export default class EntryAbility extends UIAbility {
   }
 
   onConfigurationUpdate(newConfig: Configuration): void {
-    this.syncColorMode(newConfig.colorMode);
+    this.syncColorMode(newConfig.colorMode, false);
     const store = T3AppStore.instance();
     if (store.settings.language === 'system') {
       I18n.setLanguage('system');
@@ -458,9 +460,31 @@ export default class EntryAbility extends UIAbility {
     return '';
   }
 
-  private syncColorMode(systemMode: ConfigurationConstant.ColorMode | undefined): void {
+  private applyApplicationColorMode(pref: string): void {
+    const target =
+      pref === 'dark'
+        ? ConfigurationConstant.ColorMode.COLOR_MODE_DARK
+        : (pref === 'light'
+          ? ConfigurationConstant.ColorMode.COLOR_MODE_LIGHT
+          : ConfigurationConstant.ColorMode.COLOR_MODE_NOT_SET);
+    if (this.lastAppliedAppColorMode === target) {
+      return;
+    }
+    this.lastAppliedAppColorMode = target;
+    try {
+      this.context.getApplicationContext().setColorMode(target);
+    } catch (_e) {}
+  }
+
+  private syncColorMode(
+    systemMode: ConfigurationConstant.ColorMode | undefined,
+    syncAppColorMode: boolean = true
+  ): void {
     const store = T3AppStore.instance();
     const pref = store.settings.appearance;
+    if (syncAppColorMode) {
+      this.applyApplicationColorMode(pref);
+    }
     let isDark = true;
     if (pref === 'dark') {
       isDark = true;
