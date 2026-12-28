@@ -289,31 +289,19 @@ export struct ConnectionsSheet {
     }
   }
 
-  private pastePairingLink(): void {
-    try {
-      const pb = pasteboard.getSystemPasteboard();
-      pb.getData().then((data: pasteboard.PasteData) => {
-        const text = data.getPrimaryText();
-        if (text && text.trim().length > 0) {
-          const parsed = PairingParser.parsePairingUrl(text);
-          if (parsed.host.length > 0) {
-            this.hostInput = parsed.host;
-          }
-          if (parsed.code.length > 0) {
-            this.codeInput = parsed.code;
-          }
-          this.manualFormExpanded = true;
-          this.store.showToast(I18n.text('已解析剪贴板中的配对信息', 'Parsed pairing link from clipboard'));
-        } else {
-          this.store.showToast(I18n.text('剪贴板为空', 'Clipboard is empty'));
-        }
-      }).catch((_e: Error) => {
-        this.manualFormExpanded = true;
-        this.store.showToast(I18n.text('请在下方输入框中长按粘贴', 'Long-press the input field below to paste'));
-      });
-    } catch (_e) {
+  private applyPastedPairingText(text: string): void {
+    if (text && text.trim().length > 0) {
+      const parsed = PairingParser.parsePairingUrl(text);
+      if (parsed.host.length > 0) {
+        this.hostInput = parsed.host;
+      }
+      if (parsed.code.length > 0) {
+        this.codeInput = parsed.code;
+      }
       this.manualFormExpanded = true;
-      this.store.showToast(I18n.text('请在下方输入框中长按粘贴', 'Long-press the input field below to paste'));
+      this.store.showToast(I18n.text('已解析剪贴板中的配对信息', 'Parsed pairing link from clipboard'));
+    } else {
+      this.store.showToast(I18n.text('剪贴板为空', 'Clipboard is empty'));
     }
   }
 
@@ -1222,32 +1210,47 @@ export struct ConnectionsSheet {
                   this.scanPairingQr();
                 })
 
-                // Action 2: Paste Pairing Link (System PasteButton with zero-permission clipboard access)
+                // Action 2: Paste Pairing Link (HarmonyOS Security Component PasteButton — zero READ_PASTEBOARD permission,
+                // NO clipping wrapper, explicit ButtonType.Normal so borderRadius(14) & authorization always succeed)
                 Column() {
-                  PasteButton({ icon: PasteIconStyle.LINES, text: PasteDescription.PASTE })
+                  PasteButton({
+                    icon: PasteIconStyle.LINES,
+                    text: PasteDescription.PASTE,
+                    buttonType: ButtonType.Normal
+                  })
                     .width('100%')
                     .height(60)
+                    .layoutDirection(SecurityComponentLayoutDirection.VERTICAL)
+                    .textIconSpace(5)
                     .fontSize(12)
+                    .fontWeight(FontWeight.Medium)
                     .iconSize(16)
                     .fontColor(ThemeTokens.textPrimary(this.store.isDark))
                     .iconColor(ThemeTokens.textPrimary(this.store.isDark))
                     .backgroundColor(ThemeTokens.cardBg(this.store.isDark))
                     .borderRadius(14)
+                    .borderWidth(0.6)
+                    .borderColor(ThemeTokens.borderSubtle(this.store.isDark))
                     .onClick((_event: ClickEvent, result: PasteButtonOnClickResult) => {
-                      if (result === PasteButtonOnClickResult.SUCCESS) {
-                        this.pastePairingLink();
-                      } else {
+                      if (result !== PasteButtonOnClickResult.SUCCESS) {
+                        this.manualFormExpanded = true;
+                        this.store.showToast(I18n.text('请在下方输入框中长按粘贴', 'Long-press the input field below to paste'));
+                        return;
+                      }
+                      try {
+                        pasteboard.getSystemPasteboard().getData().then((data: pasteboard.PasteData) => {
+                          this.applyPastedPairingText(data.getPrimaryText());
+                        }).catch((_e: Error) => {
+                          this.manualFormExpanded = true;
+                          this.store.showToast(I18n.text('请在下方输入框中长按粘贴', 'Long-press the input field below to paste'));
+                        });
+                      } catch (_e) {
                         this.manualFormExpanded = true;
                         this.store.showToast(I18n.text('请在下方输入框中长按粘贴', 'Long-press the input field below to paste'));
                       }
                     })
                 }
                 .layoutWeight(1)
-                .height(60)
-                .borderRadius(14)
-                .clip(true)
-                .backgroundColor(ThemeTokens.cardBg(this.store.isDark))
-                .border({ width: 0.6, color: ThemeTokens.borderSubtle(this.store.isDark) })
 
                 // Action 3: Manual Input Toggle
                 Column({ space: 5 }) {
