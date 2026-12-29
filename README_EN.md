@@ -1,10 +1,6 @@
 <div align="center">
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/store_banner_50x29_en_1500x870.png" />
-  <source media="(prefers-color-scheme: light)" srcset="assets/store_banner_1280x720.png" />
-  <img alt="Molly T3Code — Native HarmonyOS Multi-Agent Coding Workspace" src="assets/store_banner_50x29_en_1500x870.png" width="100%" />
-</picture>
+<img alt="Molly T3Code — Native HarmonyOS Multi-Agent Coding Workspace" src="assets/store_banner_50x29_en_1500x870.png" width="100%" />
 
 <br />
 

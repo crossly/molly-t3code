@@ -790,6 +790,8 @@ export class T3AppStore {
     this.lightboxImageUrl = '';
     this.lightboxImages = [];
     this.inspectorOpen = false;
+    this.revertModalItem = null;
+    this.composerAttachmentMenuOpen = false;
     this.showPrivacyDialog = true;
     this.addDiagnostic('info', 'privacy', 'Privacy consent withdrawn; network & sensors paused');
   }
@@ -805,7 +807,7 @@ export class T3AppStore {
         return true;
       }
     }
-    return this.backgroundTasks.length > 0;
+    return this.backgroundTasks.length > 0 || this.backgroundTasksByThread.size > 0;
   }
 
   private syncBackgroundKeepAliveState(trigger: 'toggle' | 'foreground' | 'background' | 'work_change'): void {
@@ -5874,6 +5876,7 @@ export class T3AppStore {
     this.queuedByThread.clear();
     this.pendingRequestsByThread.clear();
     this.backgroundTasksByThread.clear();
+    this.syncBackgroundKeepAliveState('work_change');
     this.lastNotifiedStatusByThread.clear();
     this.lastNotifySentAtByThread.clear();
     this.notifiedRequestIds.clear();
@@ -10224,6 +10227,7 @@ export class T3AppStore {
         break;
       }
     }
+    this.syncBackgroundKeepAliveState('work_change');
 
     // Hydrate server-side queuedRuns into currentQueue
     const rawQueued = projection['queuedRuns'];
@@ -11939,6 +11943,7 @@ export class T3AppStore {
       if (needsShellResync) {
         this.scheduleShellResync(immediateShellResync);
       }
+      this.syncBackgroundKeepAliveState('work_change');
     } else if (requestId === this.threadStreamId) {
       this.threadStreamAcked = true;
       this.threadStreamExitRetries = 0;
@@ -12327,6 +12332,7 @@ export class T3AppStore {
       }
       this.projectCloneRevision++;
       this.ensureProjectClonesStream();
+      this.syncBackgroundKeepAliveState('work_change');
       this.addDiagnostic('info', 'project', `Started cloning repo into project "${proj.name}" (${realId})`);
       this.showToast(I18n.text(`已开始克隆并添加项目「${proj.name}」`, `Cloning repository "${proj.name}"`));
       return proj;
@@ -12548,6 +12554,7 @@ export class T3AppStore {
           st.stalled = false;
         }
         this.projectCloneRevision++;
+        this.syncBackgroundKeepAliveState('work_change');
         this.showToast(I18n.text('已取消仓库克隆', 'Cancelled repository clone'));
         return true;
       }
@@ -12595,6 +12602,7 @@ export class T3AppStore {
           st.sequence = 0;
         }
         this.projectCloneRevision++;
+        this.syncBackgroundKeepAliveState('work_change');
         this.showToast(I18n.text('正在重新克隆仓库…', 'Retrying repository clone…'));
         return true;
       }
@@ -13034,6 +13042,7 @@ export class T3AppStore {
       th.updatedAtMs = Date.now();
       th.previewText = displayPrompt;
       this.invalidateThreadFilterCache();
+      this.syncBackgroundKeepAliveState('work_change');
     }
 
     this.dispatchRemoteMessageWithUploads(th, userMsg, text, attached, isQueuedSend, prevStatus, optimisticQueueId);
@@ -13068,6 +13077,7 @@ export class T3AppStore {
       this.removeOptimisticMessage(th.id, userMsg.id);
       th.status = prevStatus === 'working' ? 'working' : 'idle';
       this.invalidateThreadFilterCache();
+      this.syncBackgroundKeepAliveState('work_change');
     }
     if (this.selectedThreadId === th.id && this.composerText.trim().length === 0) {
       this.setComposerDraft(text);
@@ -13488,6 +13498,7 @@ export class T3AppStore {
       stopPayload['threadId'] = th.id;
       this.rpcClient.callRpc('orchestration.dispatchCommand', stopPayload).catch((_e: Error) => {});
     }
+    this.syncBackgroundKeepAliveState('work_change');
     this.showToast(I18n.text('已停止当前执行', 'Interrupted current run'));
   }
 
@@ -13500,6 +13511,7 @@ export class T3AppStore {
     this.removePendingRequestLocally(th.id, requestId);
     th.status = approve ? 'working' : 'idle';
     this.invalidateThreadFilterCache();
+    this.syncBackgroundKeepAliveState('work_change');
     this.showToast(
       approve ? I18n.text('已发送审批决策', 'Approval sent') : I18n.text('已拒绝该请求', 'Declined request')
     );
@@ -13529,6 +13541,7 @@ export class T3AppStore {
     this.removePendingRequestLocally(th.id, requestId);
     th.status = 'working';
     this.invalidateThreadFilterCache();
+    this.syncBackgroundKeepAliveState('work_change');
     this.showToast(I18n.text('已提交回答', 'Submitted answers'));
 
     const env = this.activeEnvironment();
@@ -14062,11 +14075,33 @@ export class T3AppStore {
   // --- T3 Account & T3 Connect Cloud Actions ---
 
   async startCloudEmailSignIn(email: string): Promise<ClerkSignInStepResult> {
+    if (!this.privacyAccepted) {
+      return {
+        signInId: '',
+        status: 'blocked',
+        clientToken: '',
+        supportsPassword: false,
+        supportsEmailCode: false,
+        emailAddressId: '',
+        supportedOAuthStrategies: [],
+        account: null,
+        errorMessage: I18n.text('请先同意隐私声明', 'Please accept the Privacy Policy first')
+      };
+    }
     this.addDiagnostic('info', 'cloud', `Starting Clerk sign-in for ${email}`);
     return await this.cloudClient.startEmailSignIn(email);
   }
 
   async startCloudOAuth(strategy: OAuthStrategy): Promise<OAuthStartResult> {
+    if (!this.privacyAccepted) {
+      return {
+        ok: false,
+        redirectUrl: '',
+        signInId: '',
+        clientToken: '',
+        errorMessage: I18n.text('请先同意隐私声明', 'Please accept the Privacy Policy first')
+      };
+    }
     this.addDiagnostic('info', 'cloud', `Starting native Clerk OAuth flow: ${strategy}`);
     const res = await this.cloudClient.startOAuthSignIn(strategy);
     if (res.clientToken.length > 0) {
@@ -14077,7 +14112,7 @@ export class T3AppStore {
   }
 
   async completeCloudOAuthCallback(callbackUrl: string, webCookieHeader: string = ''): Promise<boolean> {
-    if (this.completingOAuthInFlight || this.cloudAccount.isSignedIn) {
+    if (!this.privacyAccepted || this.completingOAuthInFlight || this.cloudAccount.isSignedIn) {
       return this.cloudAccount.isSignedIn;
     }
     this.completingOAuthInFlight = true;
@@ -14113,6 +14148,9 @@ export class T3AppStore {
   }
 
   async captureAccountFromWebCookie(cookieHeader: string): Promise<boolean> {
+    if (!this.privacyAccepted) {
+      return false;
+    }
     const account = await this.cloudClient.fetchAccountFromClerkCookie(cookieHeader);
     if (account !== null) {
       this.completeCloudSignIn(account);
@@ -14220,6 +14258,9 @@ export class T3AppStore {
       // Probe DPoP status for each relay environment + run silent LAN discovery in parallel!
       this.probeRelayStatuses(jwt, envs);
       this.scanLanHosts(true).then(() => {
+        if (!this.privacyAccepted) {
+          return;
+        }
         // Auto-connect seamlessly on first sign-in when no host is saved yet and a T3 Connect machine is ready
         if (
           this.environments.length === 0 &&
@@ -14254,6 +14295,9 @@ export class T3AppStore {
 
   private async probeRelayStatuses(jwt: string, envs: RelayEnvironmentRecord[]): Promise<void> {
     for (let i = 0; i < envs.length; i++) {
+      if (!this.privacyAccepted) {
+        return;
+      }
       const rec = envs[i];
       try {
         const st = await this.cloudClient.getEnvironmentStatus(
@@ -14291,7 +14335,7 @@ export class T3AppStore {
    * 4. If cloud tunnel is off/unreachable, connects directly via LAN or opens pairing pre-filled with the LAN address!
    */
   async connectToRelayEnvironment(rec: RelayEnvironmentRecord, preferredLanUrl: string = ''): Promise<void> {
-    if (this.connectingRelayEnvId.length > 0) {
+    if (!this.privacyAccepted || this.connectingRelayEnvId.length > 0) {
       return;
     }
     this.connectingRelayEnvId = rec.environmentId;
