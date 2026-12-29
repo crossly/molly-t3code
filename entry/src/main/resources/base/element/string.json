@@ -11,10 +11,6 @@
     {
       "name": "EntryAbility_label",
       "value": "Molly T3Code"
-    },
-    {
-      "name": "mic_permission_reason",
-      "value": "Used for voice dictation into the thread composer"
     }
   ]
 }

@@ -6,6 +6,7 @@ import { AccentPreset, ThemeTokens } from '../common/ThemeTokens';
 import { DiagnosticEvent } from '../model/T3Models';
 import { AppearanceMode } from '../store/SettingsStore';
 import { T3AppStore } from '../store/T3AppStore';
+import { PRIVACY_POLICY_URL_EN, PRIVACY_POLICY_URL_ZH } from '../components/PrivacyDialog';
 import { WindowInsets } from '../components/WindowInsets';
 
 interface ChatFontPreset {
@@ -261,6 +262,9 @@ export struct SettingsView {
       return this.store.keepAliveDetail;
     }
     const mode: string = this.store.keepAliveMode;
+    if (mode === 'off') {
+      return I18n.text('已待命 · 仅在有运行中任务时自动启用保活', 'Standby · Activates only while tasks are running');
+    }
     if (mode === 'reclaimed') {
       return I18n.text('已被系统回收 · 切后台重申', 'Reclaimed · Auto-retry');
     }
@@ -448,7 +452,10 @@ export struct SettingsView {
             this.rowDivider()
             SettingsSwitchRow({
               title: I18n.text('后台任务保活', 'Background keep-alive'),
-              subtitle: I18n.text('优先申请系统计算/传输长时后台任务，保持连接不断流以接收通知', 'Run HarmonyOS background task to keep WebSocket alive for notifications'),
+              subtitle: I18n.text(
+                '仅在存在运行中任务或克隆时自动申请系统后台保活，空闲时自动释放',
+                'Activates only while active tasks or clones are running; releases when idle'
+              ),
               isOn: this.store.settings.backgroundKeepAlive,
               isDark: this.store.isDark,
               accent: this.store.settings.accent,
@@ -726,6 +733,28 @@ export struct SettingsView {
               isDark: this.store.isDark,
               onTap: () => {
                 this.store.showPrivacyDialog = true;
+              }
+            })
+            this.rowDivider()
+            SettingsNavRow({
+              icon: $r('sys.symbol.link'),
+              label: I18n.text('在线隐私政策', 'Online Privacy Policy'),
+              subtitle: I18n.text('在浏览器中查看完整 GDPR/全球合规隐私政策', 'View full GDPR & Global Privacy Policy in browser'),
+              isDark: this.store.isDark,
+              onTap: () => {
+                this.store.openExternalUrl(
+                  I18n.language() === 'zh' ? PRIVACY_POLICY_URL_ZH : PRIVACY_POLICY_URL_EN
+                );
+              }
+            })
+            this.rowDivider()
+            SettingsNavRow({
+              icon: $r('sys.symbol.doc_text'),
+              label: I18n.text('开源许可与源码', 'Open Source License (MIT)'),
+              subtitle: 'github.com/crossly/molly-t3code · MIT License',
+              isDark: this.store.isDark,
+              onTap: () => {
+                this.store.openExternalUrl('https://github.com/crossly/molly-t3code/blob/main/LICENSE');
               }
             })
           }

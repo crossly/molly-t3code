@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Molly T3Code Privacy Policy</title>
+<style>
+  :root {
+    --bg: #fcfcfc;
+    --card: #ffffff;
+    --text: #18181b;
+    --sub: #52525b;
+    --accent: #1b4ed8;
+    --accent-soft: rgba(27, 78, 216, 0.10);
+    --border: rgba(24, 24, 27, 0.09);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0a0a0a;
+      --card: #111111;
+      --text: #f5f5f5;
+      --sub: #a1a1aa;
+      --accent: #4b7cf3;
+      --accent-soft: rgba(52, 107, 241, 0.18);
+      --border: rgba(255, 255, 255, 0.10);
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 28px 16px 64px;
+    font-family: -apple-system, BlinkMacSystemFont, "HarmonyOS Sans", "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.68;
+  }
+  .wrap { max-width: 800px; margin: 0 auto; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 28px 26px;
+    box-shadow: 0 10px 32px rgba(0, 0, 0, 0.06);
+  }
+  .top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+  h1 { font-size: 24px; margin: 0; letter-spacing: -0.3px; }
+  .meta { font-size: 13px; color: var(--sub); margin: 6px 0 0; }
+  .lang-link {
+    border: 1px solid var(--border);
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-weight: 600;
+    font-size: 13px;
+    padding: 7px 14px;
+    border-radius: 999px;
+    text-decoration: none;
+  }
+  h2 { font-size: 16.5px; margin: 22px 0 8px; color: var(--text); }
+  p, li { font-size: 14.5px; color: var(--sub); margin: 6px 0; }
+  ul { padding-left: 20px; margin: 6px 0; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.92em; }
+  .pill {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-size: 12px;
+    font-weight: 600;
+    margin-right: 6px;
+    margin-bottom: 4px;
+  }
+  footer { margin-top: 22px; text-align: center; font-size: 12.5px; color: var(--sub); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <div class="top">
+      <div>
+        <h1>Molly T3Code Privacy Policy</h1>
+        <p class="meta">Package: <code>dev.mollystudio.t3code</code> · Data Controller: Molly Studio (Ricky) · Version 1.1.0 · Effective &amp; Updated: 2026-12-29</p>
+      </div>
+      <a class="lang-link" href="privacy-policy.html">中文 / Bilingual</a>
+    </div>
+
+    <p>
+      <span class="pill">Local-First</span>
+      <span class="pill">Direct Host Connection</span>
+      <span class="pill">Zero Tracking SDKs</span>
+      <span class="pill">Zero Dangerous Permissions</span>
+    </p>
+
+    <p><strong>Molly T3Code</strong> (<code>dev.mollystudio.t3code</code>), developed and maintained by <strong>Molly Studio (Ricky)</strong>, is a native HarmonyOS client for T3 Code Protocol v2. We respect your privacy and adhere to the EU General Data Protection Regulation (GDPR), CCPA, and Huawei AppGallery privacy requirements. We operate no developer-hosted content database and integrate zero third-party advertising, analytics, telemetry, or crash-reporting SDKs.</p>
+
+    <h2>1. Data Controller &amp; Contact</h2>
+    <ul>
+      <li><strong>Data Controller / Developer:</strong> Molly Studio (Ricky)</li>
+      <li><strong>Application:</strong> Molly T3Code (<code>dev.mollystudio.t3code</code>)</li>
+      <li><strong>Privacy Contact Email:</strong> <a href="mailto:pub2free@gmail.com">pub2free@gmail.com</a></li>
+    </ul>
+
+    <h2>2. Local-First Architecture &amp; Data Categories</h2>
+    <p>All coding threads, messages, code diffs, file previews, and terminal streams communicate directly between your HarmonyOS device and your own T3 Code host(s). The following data is stored strictly inside your device's HarmonyOS private application sandbox and is never uploaded to Molly Studio:</p>
+    <ul>
+      <li><strong>Host Profiles &amp; Pairing Credentials:</strong> Server URLs, LAN/Tailscale routes, pairing/access tokens, and locally generated ES256 keypairs (RFC 9449 DPoP).</li>
+      <li><strong>Offline Cache &amp; Preferences:</strong> Theme, language, font scale, unsent drafts, and local thread/shell caches for instant cold start.</li>
+      <li><strong>Local Diagnostics:</strong> In-memory diagnostic logs with redacted host identifiers, exported only when you explicitly copy or share them.</li>
+    </ul>
+
+    <h2>3. Zero Network Activity Before Consent &amp; Lawful Basis (GDPR Art. 6)</h2>
+    <p>On first launch, Molly T3Code presents an explicit Privacy Policy consent gate. Before you tap <strong>Agree &amp; Continue</strong>, the application initiates zero LAN scans, zero remote host connections, zero background tasks, and zero motion sensor listeners.</p>
+    <ul>
+      <li><strong>Performance of a Contract (GDPR Art. 6(1)(b)):</strong> Processing host connection details and, if you choose to sign in, T3 Account authentication tokens strictly necessary to connect you to your requested T3 Code hosts.</li>
+      <li><strong>Explicit Consent (GDPR Art. 6(1)(a)):</strong> First-launch privacy consent, optional on-device holding-hand ergonomics, and optional on-demand background task keep-alive. You may withdraw consent at any time without affecting prior lawful processing.</li>
+    </ul>
+
+    <h2>4. Optional T3 Account, Third-Party Services &amp; International Data Transfers</h2>
+    <p>You may use Molly T3Code over your local Wi-Fi network or Tailscale without ever creating or signing in to an account. Only when you voluntarily choose to sign in to a T3 Account for cloud host discovery and T3 Connect relay fallback does the app communicate with external services:</p>
+    <ul>
+      <li><strong>Authentication (Clerk):</strong> <code>clerk.t3.codes</code> processes your email/OTP or OAuth session and returns minimal profile fields (user ID, display name, email address, avatar URL).</li>
+      <li><strong>OAuth Identity Providers:</strong> Third-party sign-in (Google, Apple, GitHub, or Microsoft) opens in your HarmonyOS <strong>system browser</strong> (never a spoofed embedded WebView) and returns via the app callback scheme <code>com.t3tools.t3code://callback</code>.</li>
+      <li><strong>T3 Connect Relay:</strong> <code>relay.t3.codes</code> and <code>app.t3.codes</code> coordinate DPoP-bound host discovery and optional encrypted tunnel fallback when your host is not reachable on LAN.</li>
+      <li><strong>International Transfers (GDPR Art. 44–49):</strong> The optional Clerk, T3 Connect, and OAuth services above are operated in the United States and other jurisdictions outside the European Economic Area (EEA). Transfers occur only when you initiate sign-in or cloud relay use, protected by TLS encryption and RFC 9449 DPoP proof-of-possession tokens.</li>
+    </ul>
+
+    <h2>5. Minimal Permissions &amp; On-Device Capabilities</h2>
+    <p>Molly T3Code declares <strong>zero dangerous runtime permissions</strong> (no Microphone, Camera, Location, Contacts, Phone, or Storage permissions):</p>
+    <ul>
+      <li><strong>Network (<code>ohos.permission.INTERNET</code>, <code>ohos.permission.GET_NETWORK_INFO</code>):</strong> Connects to your configured T3 Code hosts, discovers T3 hosts on your active Wi-Fi LAN, and handles network handoffs.</li>
+      <li><strong>Photos &amp; Files (Zero-Permission System Pickers):</strong> Uses HarmonyOS system pickers (<code>PhotoViewPicker</code> and <code>DocumentViewPicker</code>) to read only the exact images or files you explicitly select to attach to a prompt.</li>
+      <li><strong>On-Demand Background Keep-Alive (<code>ohos.permission.KEEP_BACKGROUND_RUNNING</code>):</strong> Disabled by default. When enabled in Settings, activates <em>only while active agent runs or Git clones are in progress</em> and releases automatically as soon as all tasks become idle.</li>
+      <li><strong>On-Device Holding-Hand Awareness (<code>ohos.permission.DETECT_GESTURE</code>):</strong> Optional ergonomic setting processed strictly on-device to adapt navigation bar and scroll-button handedness; sensor readings are never logged or transmitted.</li>
+    </ul>
+
+    <h2>6. Data Retention, Sign Out vs. Permanent Account Deletion</h2>
+    <ul>
+      <li><strong>Local Sandbox Data:</strong> Retained on your device until you remove a host, clear app data, withdraw privacy consent, or uninstall Molly T3Code.</li>
+      <li><strong>Sign Out:</strong> Tapping <strong>T3 Account &rarr; Sign Out</strong> immediately removes local cloud tokens, DPoP cache, relay host records, and embedded WebView cookies while keeping your T3 Account active for other devices.</li>
+      <li><strong>Permanent Account Deletion (GDPR Art. 17 &amp; AppGallery 7.6):</strong> Tapping <strong>T3 Account &rarr; Delete T3 Account</strong> permanently deletes your T3 Account on Clerk (<code>DELETE /v1/me</code>) and erases all local cloud tokens and relay bindings. If recent-session reverification is required by Clerk, the app guides you directly to the system browser to complete verification and deletion.</li>
+    </ul>
+
+    <h2>7. Your Privacy Rights (GDPR / CCPA)</h2>
+    <p>Subject to applicable law, you have the right to:</p>
+    <ul>
+      <li><strong>Access, Rectification &amp; Portability (GDPR Art. 15, 16, 20):</strong> View and export your local settings/diagnostics, or manage your T3 Account profile.</li>
+      <li><strong>Erasure &amp; Restriction (GDPR Art. 17, 18):</strong> Delete your T3 Account directly in-app, remove individual hosts, or uninstall the app to remove all local data.</li>
+      <li><strong>Withdraw Consent (GDPR Art. 7(3)):</strong> Tap <strong>Settings &rarr; Privacy Policy &amp; Permissions &rarr; Withdraw Privacy Consent</strong> at any time to immediately disconnect hosts, abort LAN scans, stop background keep-alive and sensors, and return to the consent gate.</li>
+      <li><strong>Lodge a Complaint (GDPR Art. 77):</strong> If you reside in the EEA or UK, you have the right to lodge a complaint with your local Data Protection Supervisory Authority (DPA).</li>
+    </ul>
+    <p>For any privacy request or inquiry, email <a href="mailto:pub2free@gmail.com">pub2free@gmail.com</a>. We respond within 30 days.</p>
+
+    <h2>8. Children's Privacy</h2>
+    <p>Molly T3Code is a professional developer productivity client and is not directed to children under the age of 16. We do not knowingly collect personal data from children.</p>
+
+    <h2>9. Changes to This Policy</h2>
+    <p>We may update this Privacy Policy to reflect product or legal changes. Material updates will increment the policy version and update the effective date at the top of this page and inside the app.</p>
+  </div>
+  <footer>&copy; 2026 Molly Studio · Molly T3Code (<code>dev.mollystudio.t3code</code>)</footer>
+</div>
+</body>
+</html>

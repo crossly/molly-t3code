@@ -17,9 +17,6 @@ import {
 import { T3AppStore } from '../store/T3AppStore';
 import { WindowInsets } from './WindowInsets';
 
-const MOBILE_CHROME_UA =
-  'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
-
 interface OAuthProviderOption {
   label: string;
   icon: Resource;
@@ -87,12 +84,7 @@ struct OAuthPopupWebDialog {
         .javaScriptAccess(true)
         .domStorageAccess(true)
         .databaseAccess(true)
-        .mixedMode(MixedMode.Compatible)
-        .onControllerAttached(() => {
-          try {
-            this.webController.setCustomUserAgent(MOBILE_CHROME_UA);
-          } catch (_e) {}
-        })
+        .mixedMode(MixedMode.None)
         .onLoadIntercept((event) => {
           const reqUrl = event.data.getRequestUrl();
           if (isStrictOAuthCallbackUrl(reqUrl)) {
@@ -141,6 +133,8 @@ export struct T3AccountSheet {
   @Local highlightedStrategies: OAuthStrategy[] = [];
 
   @Local confirmSignOut: boolean = false;
+  @Local confirmDeleteAccount: boolean = false;
+  @Local deletingAccount: boolean = false;
   @Local confirmUnlinkEnvId: string = '';
   @Local expandedLanEnvId: string = '';
   @Local manualLanInput: string = '';
@@ -337,10 +331,17 @@ export struct T3AccountSheet {
       const res = await this.store.startCloudOAuth(strategy);
       if (this.isDestroyed) return;
       if (res.ok && res.redirectUrl.length > 0) {
-        this.openWebOAuthUrl(res.redirectUrl, providerName);
+        // RFC 8252 / Google OAuth compliant: launch third-party OAuth in the system browser
+        // and return seamlessly via the registered `com.t3tools.t3code://callback` deep link.
+        this.store.openExternalUrl(res.redirectUrl);
+        this.store.showToast(
+          I18n.text(
+            `已在系统浏览器中打开 ${providerName} 授权，完成后自动返回`,
+            `Opened ${providerName} sign-in in system browser — returns automatically`
+          )
+        );
       } else {
-        this.authError = res.errorMessage;
-        this.openWebOAuthUrl(T3_WEB_APP_URL, providerName);
+        this.authError = res.errorMessage || I18n.text('无法发起第三方授权，请稍后重试', 'Could not start OAuth sign-in — please try again');
       }
     } finally {
       if (!this.isDestroyed) {
@@ -770,13 +771,12 @@ export struct T3AccountSheet {
           .domStorageAccess(true)
           .databaseAccess(true)
           .multiWindowAccess(true)
-          .mixedMode(MixedMode.Compatible)
+          .mixedMode(MixedMode.None)
           .onControllerAttached(() => {
             this.webControllerAttached = true;
             try {
               webview.WebCookieManager.putAcceptCookieEnabled(true);
               webview.WebCookieManager.putAcceptThirdPartyCookieEnabled(true);
-              this.webController.setCustomUserAgent(MOBILE_CHROME_UA);
             } catch (_e) {}
           })
           .onWindowNew((event) => {
@@ -1688,7 +1688,82 @@ export struct T3AccountSheet {
             .borderRadius(14)
             .onClick(() => {
               MotionTokens.animateSnappy(this.store.settings.reduceMotion, () => {
+                this.confirmDeleteAccount = false;
                 this.confirmSignOut = true;
+              });
+            })
+        }
+
+        // 6. Permanent Account Deletion (AppGallery 7.6 & GDPR Art. 17 right to erasure)
+        if (this.confirmDeleteAccount) {
+          Column({ space: 10 }) {
+            Text(
+              I18n.text(
+                '永久注销并删除 T3 账号？此操作不可撤销，将永久删除您在 T3 Cloud（Clerk）的账号身份与云端中继绑定，并清除本机全部云端令牌与缓存（本地局域网直连配对不受影响）。',
+                'Permanently delete your T3 Account? This action cannot be undone. Your T3 Cloud identity and relay bindings will be permanently erased and local cloud tokens cleared (local LAN pairings remain unaffected).'
+              )
+            )
+              .fontSize(12.5)
+              .lineHeight(18)
+              .fontColor(ThemeTokens.dangerText(this.store.isDark))
+              .width('100%')
+            Row({ space: 8 }) {
+              Button(I18n.text('取消', 'Cancel'))
+                .layoutWeight(1)
+                .height(38)
+                .fontSize(13)
+                .fontColor(ThemeTokens.textPrimary(this.store.isDark))
+                .backgroundColor(ThemeTokens.cardBg(this.store.isDark))
+                .borderRadius(10)
+                .enabled(!this.deletingAccount)
+                .onClick(() => {
+                  MotionTokens.animateSnappy(this.store.settings.reduceMotion, () => {
+                    this.confirmDeleteAccount = false;
+                  });
+                })
+              Button(
+                this.deletingAccount
+                  ? I18n.text('正在注销…', 'Deleting…')
+                  : I18n.text('永久删除账号', 'Delete Forever')
+              )
+                .layoutWeight(1)
+                .height(38)
+                .fontSize(13)
+                .fontWeight(600)
+                .fontColor('#FFFFFF')
+                .backgroundColor(ThemeTokens.dangerText(this.store.isDark))
+                .borderRadius(10)
+                .enabled(!this.deletingAccount)
+                .onClick(() => {
+                  this.deletingAccount = true;
+                  this.store.deleteCloudAccount().finally(() => {
+                    if (!this.isDestroyed) {
+                      this.deletingAccount = false;
+                      this.confirmDeleteAccount = false;
+                    }
+                  });
+                })
+            }
+            .width('100%')
+          }
+          .width('100%')
+          .padding(12)
+          .borderRadius(16)
+          .backgroundColor(ThemeTokens.dangerBg(this.store.isDark))
+          .border({ width: 0.7, color: ThemeTokens.dangerText(this.store.isDark) })
+        } else {
+          Button(I18n.text('注销并永久删除账号', 'Delete T3 Account'))
+            .width('100%')
+            .height(36)
+            .fontSize(12.5)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(ThemeTokens.textTertiary(this.store.isDark))
+            .backgroundColor(Color.Transparent)
+            .borderRadius(12)
+            .onClick(() => {
+              MotionTokens.animateSnappy(this.store.settings.reduceMotion, () => {
+                this.confirmSignOut = false;
+                this.confirmDeleteAccount = true;
               });
             })
         }

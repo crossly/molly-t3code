@@ -36,73 +36,63 @@ Built purely with **ArkTS + ArkUI V2**, Molly T3Code implements **T3 Code Protoc
 
 > Captured directly on official DevEco Studio **HarmonyOS 7.0 (API 26)** emulators connected to a local privacy-safe demo T3 host.
 
-### 1. Phone · Mate 90 Pro (`1280 × 2832`)
+### 1. Phone · Mate 90 Pro (`960 × 2124`)
 
 <table>
   <tr>
-    <td align="center" width="33%">
-      <img src="assets/screenshots/phone/01_threads_dark.jpeg" alt="Phone dark thread list" width="100%" /><br />
+    <td align="center" width="25%">
+      <img src="assets/screenshots/en/phone/01_phone_threads_dark.png" alt="Phone dark thread list" width="100%" /><br />
       <sub><b>Obsidian Dark · Project Thread Groups</b></sub>
     </td>
-    <td align="center" width="33%">
-      <img src="assets/screenshots/phone/02_thread_chat.jpeg" alt="Phone chat view with Liquid Glass composer" width="100%" /><br />
-      <sub><b>Agent Chat · Markdown, Code & Liquid Glass</b></sub>
+    <td align="center" width="25%">
+      <img src="assets/screenshots/en/phone/02_phone_chat_dark.png" alt="Phone chat view with Liquid Glass composer" width="100%" /><br />
+      <sub><b>Agent Chat · Markdown & Liquid Glass</b></sub>
     </td>
-    <td align="center" width="33%">
-      <img src="assets/screenshots/phone/03_new_thread.jpeg" alt="New Agent Thread sheet with 4-tier Permissions" width="100%" /><br />
-      <sub><b>New Agent Thread · 4-Tier Permissions</b></sub>
+    <td align="center" width="25%">
+      <img src="assets/screenshots/en/phone/03_phone_permissions_dark.png" alt="Model picker and 4-tier permissions" width="100%" /><br />
+      <sub><b>Cross-Provider Models & 4-Tier Permissions</b></sub>
     </td>
-  </tr>
-  <tr>
-    <td align="center" width="33%">
-      <img src="assets/screenshots/phone/04_model_permissions.jpeg" alt="Model picker and reasoning effort" width="100%" /><br />
-      <sub><b>Cross-Provider Models & 7-Level Effort</b></sub>
-    </td>
-    <td align="center" width="33%">
-      <img src="assets/screenshots/phone/06_threads_light.jpeg" alt="Phone porcelain light theme" width="100%" /><br />
-      <sub><b>Porcelain Light Mode</b></sub>
-    </td>
-    <td align="center" width="33%">
-      <img src="assets/screenshots/phone/05_settings_dark.jpeg" alt="Settings, notifications and privacy center" width="100%" /><br />
-      <sub><b>Settings · Notifications, Keep-Alive & Privacy</b></sub>
+    <td align="center" width="25%">
+      <img src="assets/screenshots/en/phone/04_phone_settings_dark.png" alt="Settings, notifications and privacy center" width="100%" /><br />
+      <sub><b>Settings · On-Demand Keep-Alive & Privacy</b></sub>
     </td>
   </tr>
 </table>
 
-### 2. Foldable · Mate X8 (`2340 × 2424` Unfolded)
+### 2. Wide-Aspect Phone (16:10) · Pura X View (`992 × 1676`)
 
 <table>
   <tr>
     <td align="center" width="33%">
-      <img src="assets/screenshots/foldable/01_foldable_split_dark.jpeg" alt="Foldable dark split workspace" width="100%" /><br />
-      <sub><b>Unfolded Split Workspace (Dark)</b></sub>
+      <img src="assets/screenshots/en/wide/01_wide_threads_dark.png" alt="Pura X View thread list" width="100%" /><br />
+      <sub><b>16:10 Wide-Aspect · One-Handed Side Rail</b></sub>
     </td>
     <td align="center" width="33%">
-      <img src="assets/screenshots/foldable/02_foldable_split_light.jpeg" alt="Foldable light split workspace" width="100%" /><br />
-      <sub><b>Unfolded Split Workspace (Light · Liquid Glass)</b></sub>
+      <img src="assets/screenshots/en/wide/02_wide_chat_dark.png" alt="Pura X View chat view" width="100%" /><br />
+      <sub><b>Wide Chat · Liquid Glass Composer</b></sub>
     </td>
     <td align="center" width="33%">
-      <img src="assets/screenshots/foldable/03_foldable_settings_dark.jpeg" alt="Foldable settings view" width="100%" /><br />
+      <img src="assets/screenshots/en/wide/04_wide_settings_dark.png" alt="Pura X View settings view" width="100%" /><br />
+      <sub><b>Adaptive Settings & Ergonomics</b></sub>
+    </td>
+  </tr>
+</table>
+
+### 3. Foldable · Mate X8 (`1684 × 1744` Unfolded)
+
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <img src="assets/screenshots/en/foldable/01_foldable_split_dark.png" alt="Foldable dark split workspace" width="100%" /><br />
+      <sub><b>Unfolded Master-Detail Split Workspace</b></sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="assets/screenshots/en/foldable/02_foldable_new_thread_dark.png" alt="Foldable centered New Agent Thread modal" width="100%" /><br />
+      <sub><b>New Agent Thread & 4-Tier Permissions</b></sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="assets/screenshots/en/foldable/03_foldable_settings_dark.png" alt="Foldable settings view" width="100%" /><br />
       <sub><b>Settings, Archived Threads & Diagnostics</b></sub>
-    </td>
-  </tr>
-</table>
-
-### 3. 10.2" TripleFold Widescreen · Mate XT (`3184 × 2232`)
-
-<table>
-  <tr>
-    <td align="center" width="33%">
-      <img src="assets/screenshots/triplefold/01_triplefold_split_dark.jpeg" alt="10.2 inch TripleFold dark workspace" width="100%" /><br />
-      <sub><b>10.2" 3K Widescreen Workspace (Dark)</b></sub>
-    </td>
-    <td align="center" width="33%">
-      <img src="assets/screenshots/triplefold/02_triplefold_split_light.jpeg" alt="10.2 inch TripleFold light workspace" width="100%" /><br />
-      <sub><b>10.2" 3K Widescreen Workspace (Light)</b></sub>
-    </td>
-    <td align="center" width="33%">
-      <img src="assets/screenshots/triplefold/03_triplefold_settings_dark.jpeg" alt="10.2 inch TripleFold settings view" width="100%" /><br />
-      <sub><b>System Settings & Redacted Diagnostics</b></sub>
     </td>
   </tr>
 </table>
@@ -111,12 +101,12 @@ Built purely with **ArkTS + ArkUI V2**, Molly T3Code implements **T3 Code Protoc
 
 ## 🚀 Key Features
 
-- **Full T3 Code Protocol v2 & DPoP Security**: QR / `molly-t3://pair` deep-link pairing, LAN auto-discovery, Tailscale direct routing, optional T3 Connect relay (WebView + browser OAuth), and hardware-backed RFC 9449 DPoP P-256 request proofs.
+- **Full T3 Code Protocol v2 & DPoP Security**: QR / `molly-t3://pair` deep-link pairing, LAN auto-discovery, Tailscale direct routing, optional T3 Connect relay (system-browser OAuth + in-app permanent account deletion), and hardware-backed RFC 9449 DPoP P-256 request proofs.
 - **Official 4-Tier Permissions & 7-Level Reasoning Effort**: Syncs desktop T3 Code modes verbatim (`Supervised`, `Auto-accept edits`, `Auto`, `Full access`) plus cross-provider reasoning effort (`none` through `max`) with real-time WebSocket bidirectional state updates.
 - **Complete Project & Thread Launcher**: Create blank Git repositories, browse remote host directories (macOS, Linux & Windows path-safe), clone Git repos with live progress/cancel/retry, or launch temporary sandbox & Worktree sessions.
 - **Native HarmonyOS Liquid Glass UI**: Uses `uiMaterial.ImmersiveMaterial` on API 26 (HarmonyOS 6/7) with GPU-composited refraction and touch light effects; gracefully falls back to frosted glass on API 12–25 and respects `prefers-reduced-motion`.
-- **Cross-Thread Notifications & Background Keep-Alive**: Native `@kit.NotificationKit` alerts + clickable in-app banners when any background thread requires user input, approval, or finishes a run, backed by `DATA_TRANSFER` continuous task keep-alive.
-- **Local-First & Zero Tracking**: No analytics, ads, or crash-reporting SDKs. Built-in first-launch privacy consent gate with one-tap withdrawal in Settings and full [Privacy Policy](docs/privacy-policy.html).
+- **Cross-Thread Notifications & On-Demand Keep-Alive**: Native `@kit.NotificationKit` alerts + clickable in-app banners when any background thread requires user input, approval, or finishes a run; optional background keep-alive activates strictly while tasks or Git clones are active and releases automatically when idle.
+- **Local-First, Zero Tracking & Zero Dangerous Permissions**: No analytics, ads, or crash-reporting SDKs, and zero dangerous runtime permissions (no Microphone, Camera, Location, Contacts, or Storage permissions). Built-in first-launch GDPR privacy consent gate with one-tap withdrawal in Settings and live [Privacy Policy](https://crossly.github.io/molly-t3code/privacy-policy-en.html).
 
 ---
 
@@ -127,7 +117,7 @@ git clone https://github.com/crossly/molly-t3code.git
 cd molly-t3code
 ohpm install
 
-# Run static anti-regression invariant suite (14 checks)
+# Run static anti-regression invariant suite (22 checks)
 node scripts/verify_gallery_invariants.mjs
 
 # Build HAP (configure local signing in DevEco Studio for device deployment)

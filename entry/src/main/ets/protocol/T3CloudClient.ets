@@ -68,6 +68,12 @@ export interface CloudConnectResult {
   errorMessage: string;
 }
 
+export interface DeleteAccountResult {
+  ok: boolean;
+  requiresBrowserReauth: boolean;
+  errorMessage: string;
+}
+
 interface HttpResult {
   statusCode: number;
   body: string;
@@ -861,7 +867,7 @@ export class T3CloudClient {
         const providerKind = this.str(ep, 'providerKind') || 'cloudflare_tunnel';
         const credential = this.str(json, 'credential') || this.str(json, 'accessToken');
         const expiresAt = this.str(json, 'expiresAt');
-        hilog.info(DOMAIN, TAG, 'Relay connect succeeded for %{public}s -> %{public}s (%{public}s)', environmentId, httpBaseUrl, providerKind);
+        hilog.info(DOMAIN, TAG, 'Relay connect succeeded for %{private}s -> %{private}s (%{public}s)', environmentId, httpBaseUrl, providerKind);
         return {
           ok: httpBaseUrl.length > 0 && credential.length > 0,
           httpBaseUrl,
@@ -876,7 +882,7 @@ export class T3CloudClient {
 
       const offlineReason = this.str(json, 'offlineReason') || this.str(json, 'reason');
       const errMsg = this.extractRelayError(json, `HTTP ${res.statusCode}`);
-      hilog.warn(DOMAIN, TAG, 'Relay connect failed (%{public}d): %{public}s', res.statusCode, errMsg);
+      hilog.warn(DOMAIN, TAG, 'Relay connect failed (%{public}d): %{private}s', res.statusCode, errMsg);
       return {
         ok: false,
         httpBaseUrl: '',
@@ -897,6 +903,60 @@ export class T3CloudClient {
         credential: '',
         expiresAt: '',
         offlineReason: '',
+        errorMessage: msg
+      };
+    }
+  }
+
+  /**
+   * Permanently delete the signed-in T3 Account via Clerk Frontend API (`DELETE /v1/me?_is_native=true`).
+   * If Clerk enforces recent-session reverification (401/403), signals `requiresBrowserReauth = true`
+   * so the UI can guide the user to complete verification in the system browser.
+   */
+  async deleteAccount(clientToken: string): Promise<DeleteAccountResult> {
+    if (clientToken.trim().length === 0) {
+      return {
+        ok: false,
+        requiresBrowserReauth: true,
+        errorMessage: I18n.text(
+          '当前会话缺少账号凭证，请在网页端完成身份确认后删除账号',
+          'Missing account session credential — please verify in browser to delete your account'
+        )
+      };
+    }
+    try {
+      const res = await this.request(
+        `${T3_CLERK_FAPI_BASE}/v1/me?_is_native=true`,
+        http.RequestMethod.DELETE,
+        '',
+        {
+          'Authorization': clientToken.trim(),
+          'Accept': 'application/json',
+          'x-mobile': '1'
+        }
+      );
+      if (res.statusCode >= 200 && res.statusCode < 300) {
+        hilog.info(DOMAIN, TAG, 'Clerk account deleted successfully');
+        return { ok: true, requiresBrowserReauth: false, errorMessage: '' };
+      }
+      const json = this.parseJson(res.body);
+      const errMsg = this.extractClerkError(json, `HTTP ${res.statusCode}`);
+      const needsReauth =
+        res.statusCode === 401 ||
+        res.statusCode === 403 ||
+        errMsg.toLowerCase().indexOf('reverification') >= 0 ||
+        errMsg.toLowerCase().indexOf('verification') >= 0;
+      hilog.warn(DOMAIN, TAG, 'Clerk account deletion rejected (%{public}d, reauth=%{public}s)', res.statusCode, String(needsReauth));
+      return {
+        ok: false,
+        requiresBrowserReauth: needsReauth,
+        errorMessage: errMsg
+      };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      return {
+        ok: false,
+        requiresBrowserReauth: false,
         errorMessage: msg
       };
     }

@@ -293,6 +293,55 @@ if (!verMatch || !codeMatch) {
   }
 }
 
+// 19. Overseas AppGallery Compliance: Zero MICROPHONE permission & zero VoiceInputManager residue
+const moduleJson5 = fs.readFileSync(path.join(root, 'entry/src/main/module.json5'), 'utf8');
+mustNotMatch(moduleJson5, 'ohos.permission.MICROPHONE in module.json5', /ohos\.permission\.MICROPHONE/);
+if (fs.existsSync(path.join(root, 'entry/src/main/ets/protocol/VoiceInputManager.ets'))) {
+  failures.push('FORBIDDEN legacy file: VoiceInputManager.ets must remain removed');
+}
+mustNotMatch(composerCodeOnly, 'VoiceInputManager reference in ThreadComposer.ets', /\bVoiceInputManager\b/);
+
+// 20. Overseas AppGallery Compliance: No spoofed Android Chrome UA or MixedMode.Compatible in T3AccountSheet; Account Deletion present
+const accountSheetSrc = fs.readFileSync(path.join(root, 'entry/src/main/ets/components/T3AccountSheet.ets'), 'utf8');
+const accountSheetCodeOnly = accountSheetSrc.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+mustNotMatch(accountSheetCodeOnly, 'Spoofed MOBILE_CHROME_UA in T3AccountSheet.ets', /MOBILE_CHROME_UA|setCustomUserAgent/);
+mustNotMatch(accountSheetCodeOnly, 'MixedMode.Compatible in T3AccountSheet.ets', /MixedMode\.Compatible/);
+mustMatch(accountSheetCodeOnly, 'In-app Delete T3 Account action in T3AccountSheet.ets', /deleteCloudAccount\(/);
+mustMatch(cloudClientSrc, 'Clerk DELETE /v1/me account deletion in T3CloudClient.ets', /\/v1\/me\?_is_native=true/);
+
+// 21. Overseas AppGallery Compliance: 1024x1024 PNG layered icons & English-first GDPR privacy pages
+const bgPngPath = path.join(root, 'AppScope/resources/base/media/background.png');
+const fgPngPath = path.join(root, 'AppScope/resources/base/media/foreground.png');
+for (const iconPath of [bgPngPath, fgPngPath]) {
+  if (!fs.existsSync(iconPath)) {
+    failures.push(`MISSING 1024x1024 PNG icon: ${path.relative(root, iconPath)}`);
+  } else {
+    const buf = fs.readFileSync(iconPath);
+    const isPng = buf.length > 24 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47;
+    const width = isPng ? buf.readUInt32BE(16) : 0;
+    const height = isPng ? buf.readUInt32BE(20) : 0;
+    if (!isPng || width !== 1024 || height !== 1024) {
+      failures.push(`Icon ${path.relative(root, iconPath)} MUST be 1024x1024 PNG (got ${width}x${height})`);
+    }
+  }
+}
+const enPrivacyPath = path.join(root, 'docs/privacy-policy-en.html');
+if (!fs.existsSync(enPrivacyPath)) {
+  failures.push('MISSING standalone English GDPR privacy policy: docs/privacy-policy-en.html');
+} else {
+  const enPrivacy = fs.readFileSync(enPrivacyPath, 'utf8');
+  mustMatch(enPrivacy, 'docs/privacy-policy-en.html declares <html lang="en">', /<html\s+lang="en"/);
+  mustNotMatch(enPrivacy, 'MICROPHONE claim in docs/privacy-policy-en.html', /\bMICROPHONE\b/);
+}
+
+// 22. Overseas AppGallery Compliance: Zero hardcoded Chinese leaks & English fallback in I18n
+const i18nSrc = fs.readFileSync(path.join(root, 'entry/src/main/ets/common/I18n.ets'), 'utf8');
+mustMatch(i18nSrc, 'I18n defaults currentLang to en', /currentLang:\s*AppLanguage\s*=\s*'en'/);
+const workflowsSrc = fs.readFileSync(path.join(root, 'entry/src/main/ets/pages/WorkflowsUsageView.ets'), 'utf8');
+mustNotMatch(workflowsSrc, 'Hardcoded "${this.row.records} 次" in WorkflowsUsageView.ets', /\$\{this\.row\.records\}\s*次`[\s\n]*:/);
+const obfuscationRules = fs.readFileSync(path.join(root, 'entry/obfuscation-rules.txt'), 'utf8');
+mustNotMatch(obfuscationRules, 'Unsafe -enable-property-obfuscation in entry/obfuscation-rules.txt', /^-enable-property-obfuscation\b/m);
+
 if (failures.length > 0) {
   console.error('Anti-regression check FAILED:');
   for (const f of failures) {
@@ -301,4 +350,4 @@ if (failures.length > 0) {
   process.exit(1);
 }
 
-console.log('Anti-regression invariants PASSED (18/18 checks, comment-stripped & dual-edge verified).');
+console.log('Anti-regression invariants PASSED (22/22 checks, comment-stripped, dual-edge & overseas AppGallery verified).');

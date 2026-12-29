@@ -4,6 +4,17 @@ All notable changes to **Molly T3Code（茉莉 T3Code）** are documented in thi
 
 Starting from `v2026.12.29.1`, Molly T3Code follows **[CalVer](https://calver.org/)** (`YYYY.0M.0D.MICRO`, `versionCode: YYMMDDNN`).
 
+## v2026.12.29.2 (2026-12-29)
+
+### Highlights
+- **Global & Overseas Huawei AppGallery (EU GDPR) Compliance Overhaul**:
+  - **Zero Dangerous Runtime Permissions**: Completely removed voice dictation (`VoiceInputManager.ets`, composer mic button & waveform banner, `ohos.permission.MICROPHONE`, `mic_permission_reason`) for a cleaner Liquid Glass composer and zero sensitive runtime permissions.
+  - **In-App Permanent Account Deletion (AppGallery 7.6 & GDPR Art. 17)**: Added `T3CloudClient.deleteAccount` (`DELETE /v1/me?_is_native=true`) + 2-step confirmed **Delete T3 Account** flow in `T3AccountSheet` (with browser reverification fallback when required by Clerk).
+  - **System-Browser OAuth & Hardened WebView**: Migrated third-party OAuth (Google, Apple, GitHub, Microsoft) to the HarmonyOS system browser returning via `com.t3tools.t3code://callback`, removed `MOBILE_CHROME_UA` spoofing, and hardened fallback `Web` views to `MixedMode.None`.
+  - **GDPR English-First Privacy Policy & Live HTTPS Hosting**: Added standalone English GDPR policy (`docs/privacy-policy-en.html`), switched bilingual `docs/privacy-policy.html` to default-visible English DOM with Art. 6/13/17/20/77 & international transfer disclosures, wired clickable HTTPS links into `PrivacyDialog` (accessible pre-consent) and `Settings -> More` alongside MIT License info, and hardened consent withdrawal to abort in-flight LAN scans and close all business sheets.
+  - **On-Demand Active-Task Background Keep-Alive**: Scoped `KEEP_BACKGROUND_RUNNING` strictly to active working threads, Git clones, or background tasks, releasing automatically when idle.
+  - **Localization, Log Privacy & Store Assets**: Defaulted `I18n` fallback and non-Simplified-Chinese locales to English, fixed hardcoded Chinese leaks in `WorkflowsUsageView` and `T3AppStore.compactLabel`, auto-upgraded raw private IP host labels (`10.*` / `172.*` / `192.*` / `127.*`) to server-reported friendly names, redacted `T3CloudClient` Hilog URLs/IDs with `%{private}s`, removed unsafe `-enable-property-obfuscation`, upgraded layered app icons (`AppScope/resources/base/media/{background,foreground}.png`) to `1024×1024` PNG, refreshed 100% English overseas screenshots across 3 HarmonyOS device profiles (`Mate 90 Pro`, `Pura X View`, `Mate X8`) and regenerated `assets/store_banner_50x29_en_1500x870.png`, and expanded static invariants to 22/22 checks.
+
 ## v2026.12.29.1 (2026-12-29)
 
 ### Highlights

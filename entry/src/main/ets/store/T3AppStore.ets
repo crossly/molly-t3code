@@ -74,9 +74,11 @@ import { NotificationService, ThreadNotificationKind } from '../protocol/Notific
 import { PairingParser } from '../protocol/PairingParser';
 import {
   ClerkSignInStepResult,
+  DeleteAccountResult,
   EmailOtpPrepareResult,
   OAuthStartResult,
   OAuthStrategy,
+  T3_WEB_APP_URL,
   T3CloudClient
 } from '../protocol/T3CloudClient';
 import { T3RpcClient } from '../protocol/T3RpcClient';
@@ -176,7 +178,7 @@ export class T3AppStore {
   // Lifecycle & theme
   @Trace ready: boolean = false;
   @Trace isDark: boolean = true;
-  @Trace language: AppLanguage = 'zh';
+  @Trace language: AppLanguage = 'en';
   @Trace settings: AppSettings = new AppSettings();
 
   // Workspace navigation (mirrors Android T3 Code)
@@ -672,9 +674,7 @@ export class T3AppStore {
     }
     this.refreshSystemNotificationStatus();
     this.localDeviceIp = LanDiscovery.getDeviceIpv4();
-    if (this.settings.backgroundKeepAlive) {
-      this.keepAliveService.start().catch((_e: Error) => {});
-    }
+    this.syncBackgroundKeepAliveState('foreground');
     // Pre-warm ES256 P-256 DPoP keypair asynchronously
     this.dpopSigner.ensureInitialized().catch((err: Error) => {
       this.addDiagnostic('warn', 'dpop', `DPoP prewarm warning: ${err.message}`);
@@ -778,8 +778,63 @@ export class T3AppStore {
     if (this.handAdaptiveListener !== null) {
       this.handAdaptiveListener(false);
     }
+    this.showAccountSheet = false;
+    this.showConnectionsSheet = false;
+    this.showNewThreadSheet = false;
+    this.showModelPickerSheet = false;
+    this.showQueueSheet = false;
+    this.showDiagnosticsSheet = false;
+    this.showSubagentsSheet = false;
+    this.folderBrowserVisible = false;
+    this.webPreviewVisible = false;
+    this.lightboxImageUrl = '';
+    this.lightboxImages = [];
+    this.inspectorOpen = false;
     this.showPrivacyDialog = true;
     this.addDiagnostic('info', 'privacy', 'Privacy consent withdrawn; network & sensors paused');
+  }
+
+  hasActiveBackgroundWork(): boolean {
+    for (let i = 0; i < this.threads.length; i++) {
+      if (this.threads[i].status === 'working') {
+        return true;
+      }
+    }
+    for (let i = 0; i < this.projectClones.length; i++) {
+      if (this.projectClones[i].phase === 'running') {
+        return true;
+      }
+    }
+    return this.backgroundTasks.length > 0;
+  }
+
+  private syncBackgroundKeepAliveState(trigger: 'toggle' | 'foreground' | 'background' | 'work_change'): void {
+    if (!this.privacyAccepted || !this.settings.backgroundKeepAlive) {
+      if (this.keepAliveMode !== 'off') {
+        this.keepAliveService.stop().catch((_e: Error) => {});
+      }
+      return;
+    }
+    const activeWork = this.hasActiveBackgroundWork();
+    if (activeWork) {
+      if (trigger === 'background') {
+        this.keepAliveService.ensureOnBackground().catch((_e: Error) => {});
+      } else if (
+        this.keepAliveMode !== 'task_keeping' &&
+        this.keepAliveMode !== 'data_transfer' &&
+        this.keepAliveMode !== 'requesting'
+      ) {
+        this.keepAliveService.start().catch((_e: Error) => {});
+      }
+    } else {
+      if (this.keepAliveMode !== 'off') {
+        this.keepAliveService.stop().catch((_e: Error) => {});
+      }
+      this.keepAliveDetail = I18n.text(
+        '已待命 · 仅在有运行中任务时自动启用保活',
+        'Standby · Activates only while tasks are running'
+      );
+    }
   }
 
   private startNetworkObserver(): void {
@@ -914,14 +969,7 @@ export class T3AppStore {
       this.lastResumedFromBgAtMs = Date.now();
     }
     this.refreshSystemNotificationStatus();
-    if (
-      this.settings.backgroundKeepAlive &&
-      this.keepAliveMode !== 'task_keeping' &&
-      this.keepAliveMode !== 'data_transfer' &&
-      this.keepAliveMode !== 'requesting'
-    ) {
-      this.keepAliveService.start().catch((_e: Error) => {});
-    }
+    this.syncBackgroundKeepAliveState('foreground');
     const active = this.activeEnvironment();
     if (active !== null && active.enabled) {
       const onRelay = this.isRelayUrl(active.hostUrl) || active.connectionMethod === 'relay';
@@ -941,10 +989,14 @@ export class T3AppStore {
     this.lastBackgroundedAtMs = Date.now();
     this.activeThreadStaleWatchdog = this.clearIntervalTimer(this.activeThreadStaleWatchdog);
     this.addDiagnostic('info', 'lifecycle', 'App moved to background');
-    if (this.settings.backgroundKeepAlive) {
-      // Keep WebSocket heartbeat & reconnect alive while background task holds the process active!
-      this.keepAliveService.ensureOnBackground().catch((_e: Error) => {});
+    const keepAliveForActiveWork = this.privacyAccepted && this.settings.backgroundKeepAlive && this.hasActiveBackgroundWork();
+    if (keepAliveForActiveWork) {
+      // Hold HarmonyOS background task strictly while active agent work / Git clone is running!
+      this.syncBackgroundKeepAliveState('background');
     } else {
+      if (this.keepAliveMode !== 'off') {
+        this.keepAliveService.stop().catch((_e: Error) => {});
+      }
       this.threadResumeFallbackTimer = this.clearTimer(this.threadResumeFallbackTimer);
       this.shellResumeFallbackTimer = this.clearTimer(this.shellResumeFallbackTimer);
       this.threadStreamExitRetryTimer = this.clearTimer(this.threadStreamExitRetryTimer);
@@ -2392,20 +2444,33 @@ export class T3AppStore {
     this.settings.backgroundKeepAlive = enabled;
     this.saveSettings();
     if (enabled) {
-      this.keepAliveService.start().then((res: KeepAliveStatusUpdate) => {
-        if (res.mode === 'task_keeping') {
-          this.showToast(I18n.text('已开启后台计算任务保活', 'Background computing keep-alive active'));
-        } else if (res.mode === 'data_transfer') {
-          this.showToast(I18n.text('已开启后台传输长时保活', 'Background data-transfer keep-alive active'));
-        } else if (res.mode === 'transient') {
-          this.showToast(I18n.text('当前机型限制长时任务，已启用短时延期保活', 'Using transient background delay on this device'));
-        } else {
-          this.showToast(
-            I18n.text(`后台保活启动受限：${res.detail}`, `Keep-alive restricted: ${res.detail}`),
-            true
-          );
-        }
-      }).catch((_e: Error) => {});
+      if (this.hasActiveBackgroundWork()) {
+        this.keepAliveService.start().then((res: KeepAliveStatusUpdate) => {
+          if (res.mode === 'task_keeping') {
+            this.showToast(I18n.text('已开启后台计算任务保活', 'Background computing keep-alive active'));
+          } else if (res.mode === 'data_transfer') {
+            this.showToast(I18n.text('已开启后台传输长时保活', 'Background data-transfer keep-alive active'));
+          } else if (res.mode === 'transient') {
+            this.showToast(I18n.text('当前机型限制长时任务，已启用短时延期保活', 'Using transient background delay on this device'));
+          } else {
+            this.showToast(
+              I18n.text(`后台保活启动受限：${res.detail}`, `Keep-alive restricted: ${res.detail}`),
+              true
+            );
+          }
+        }).catch((_e: Error) => {});
+      } else {
+        this.keepAliveDetail = I18n.text(
+          '已待命 · 仅在有运行中任务时自动启用保活',
+          'Standby · Activates only while tasks are running'
+        );
+        this.showToast(
+          I18n.text(
+            '已开启按需后台保活：仅在有运行中任务时自动生效',
+            'On-demand keep-alive enabled — runs only while tasks are active'
+          )
+        );
+      }
     } else {
       this.keepAliveService.stop().then(() => {
         this.showToast(I18n.text('已关闭后台保活', 'Background keep-alive disabled'));
@@ -3745,6 +3810,9 @@ export class T3AppStore {
   // --- LAN Discovery ---
 
   async scanLanHosts(silent: boolean = false): Promise<DiscoveredLanHost[]> {
+    if (!this.privacyAccepted) {
+      return [];
+    }
     if (this.isScanningLan) {
       return this.discoveredLanHosts;
     }
@@ -3771,9 +3839,19 @@ export class T3AppStore {
         }
       }
 
-      const found = await LanDiscovery.scanLan(knownUrls, 3773, (hit: DiscoveredLanHost) => {
-        this.applyDiscoveredLanHost(hit);
-      });
+      const found = await LanDiscovery.scanLan(
+        knownUrls,
+        3773,
+        (hit: DiscoveredLanHost) => {
+          if (this.privacyAccepted) {
+            this.applyDiscoveredLanHost(hit);
+          }
+        },
+        () => !this.privacyAccepted
+      );
+      if (!this.privacyAccepted) {
+        return [];
+      }
       this.discoveredLanHosts = found;
       if (!silent) {
         if (found.length > 0) {
@@ -5286,6 +5364,9 @@ export class T3AppStore {
     useDpop: boolean = false,
     extraRoutes: EnvironmentRoute[] = []
   ): Promise<boolean> {
+    if (!this.privacyAccepted) {
+      return false;
+    }
     this.isPairingBusy = true;
     this.pairingError = '';
     try {
@@ -6252,6 +6333,9 @@ export class T3AppStore {
   }
 
   private async connectToEnvironment(env: EnvironmentProfile, forceRouteUrl: string = ''): Promise<void> {
+    if (!this.privacyAccepted) {
+      return;
+    }
     env.status = 'connecting';
     env.statusMessage = I18n.text('正在连接…', 'Connecting…');
     const client = this.ensureRpcClient();
@@ -6367,7 +6451,7 @@ export class T3AppStore {
         env.relayEnvironmentId = envId;
       }
       const label = this.str(envDesc, 'label');
-      if (label.length > 0 && env.label.startsWith('192.')) {
+      if (label.length > 0 && /^(?:192\.|10\.|172\.|127\.|localhost(?::|$))/.test(env.label)) {
         env.label = label;
       }
       const plat = this.obj(envDesc, 'platform');
@@ -8590,6 +8674,7 @@ export class T3AppStore {
       this.rebuildThreadIndex();
       this.invalidateThreadFilterCache();
       this.isSyncingShell = false;
+      this.syncBackgroundKeepAliveState('work_change');
 
       // Sync notification baseline on first live host snapshot; evaluate transitions on subsequent snapshots
       if (!this.liveShellBaselineSynced) {
@@ -8694,8 +8779,8 @@ export class T3AppStore {
   private compactLabel(text: string, maxLen: number): string {
     // Strip raw Markdown formatting so thread previews & subagent summaries read cleanly as plain prose
     const cleaned = text
-      .replace(/```[\s\S]*?```/g, ' [代码] ')
-      .replace(/!\[([^\]]*)\]\([^)]+\)/g, (_m: string, alt: string) => alt.length > 0 ? `[${alt}]` : '[图片]')
+      .replace(/```[\s\S]*?```/g, I18n.text(' [代码] ', ' [code] '))
+      .replace(/!\[([^\]]*)\]\([^)]+\)/g, (_m: string, alt: string) => alt.length > 0 ? `[${alt}]` : I18n.text('[图片]', '[image]'))
       .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
       .replace(/`([^`]+)`/g, '$1')
       .replace(/(^|\n)\s{0,3}#{1,6}\s+/g, ' ')
@@ -12423,6 +12508,7 @@ export class T3AppStore {
     if (triggerShellResync) {
       this.scheduleShellResync(true);
     }
+    this.syncBackgroundKeepAliveState('work_change');
     if (failedToastMsg.length > 0) {
       this.showToast(failedToastMsg, true);
     } else if (completedToast) {
@@ -14089,7 +14175,7 @@ export class T3AppStore {
   }
 
   async refreshCloudRelayState(): Promise<void> {
-    if (!this.cloudAccount.isSignedIn || this.isCloudSyncing) {
+    if (!this.privacyAccepted || !this.cloudAccount.isSignedIn || this.isCloudSyncing) {
       return;
     }
     this.isCloudSyncing = true;
@@ -14435,7 +14521,41 @@ export class T3AppStore {
     }
   }
 
-  signOutCloudAccount(): void {
+  async deleteCloudAccount(): Promise<DeleteAccountResult> {
+    if (!this.cloudAccount.isSignedIn) {
+      return { ok: false, requiresBrowserReauth: false, errorMessage: '' };
+    }
+    const res = await this.cloudClient.deleteAccount(this.cloudAccount.clerkClientToken);
+    if (res.ok) {
+      this.signOutCloudAccount(true);
+      this.addDiagnostic('info', 'cloud', 'T3 account permanently deleted');
+      this.showToast(
+        I18n.text('T3 账号已永久注销并清除本地云端数据', 'T3 Account permanently deleted and local data cleared')
+      );
+      return res;
+    }
+    if (res.requiresBrowserReauth) {
+      this.addDiagnostic('warn', 'cloud', 'Account deletion requires browser reverification');
+      this.openExternalUrl(T3_WEB_APP_URL);
+      this.showToast(
+        I18n.text(
+          '为保障账号安全，请在打开的系统浏览器中完成身份确认并删除账号',
+          'For security, please verify and delete your account in the opened browser page'
+        ),
+        true
+      );
+      return res;
+    }
+    this.showToast(
+      res.errorMessage.length > 0
+        ? res.errorMessage
+        : I18n.text('账号注销失败，请稍后重试', 'Could not delete account — please try again'),
+      true
+    );
+    return res;
+  }
+
+  signOutCloudAccount(silent: boolean = false): void {
     const empty = new CloudAccountState();
     this.cloudAccount = empty;
     this.pendingOAuthClientToken = '';
@@ -14461,8 +14581,10 @@ export class T3AppStore {
       this.settingsStore.saveEnvironments(this.environments, this.activeEnvironmentId);
     }
     this.settingsStore.saveCloudAccount(empty);
-    this.addDiagnostic('info', 'cloud', 'Signed out of T3 account');
-    this.showToast(I18n.text('已退出 T3 账号', 'Signed out of T3 account'));
+    if (!silent) {
+      this.addDiagnostic('info', 'cloud', 'Signed out of T3 account');
+      this.showToast(I18n.text('已退出 T3 账号', 'Signed out of T3 account'));
+    }
   }
 
   // --- Settings Mutations ---

@@ -11,10 +11,6 @@
     {
       "name": "EntryAbility_label",
       "value": "茉莉 T3Code"
-    },
-    {
-      "name": "mic_permission_reason",
-      "value": "用于在对话输入框中通过语音口述消息内容"
     }
   ]
 }

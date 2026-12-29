@@ -131,14 +131,16 @@ export class LanDiscovery {
   static async scanLan(
     knownUrls: string[] = [],
     port: number = DEFAULT_T3_PORT,
-    onFound?: (host: DiscoveredLanHost) => void
+    onFound?: (host: DiscoveredLanHost) => void,
+    shouldAbort?: () => boolean
   ): Promise<DiscoveredLanHost[]> {
     const seen = new Set<string>();
     const found: DiscoveredLanHost[] = [];
     const seenEnvIds = new Set<string>();
+    const isAborted = (): boolean => shouldAbort !== undefined && shouldAbort();
 
     const recordHit = (hit: DiscoveredLanHost | null): void => {
-      if (hit === null) {
+      if (hit === null || isAborted()) {
         return;
       }
       const dedupeKey = hit.environmentId.length > 0 ? `${hit.environmentId}@${hit.httpBaseUrl}` : hit.httpBaseUrl;
@@ -172,6 +174,10 @@ export class LanDiscovery {
       }
     }
 
+    if (isAborted()) {
+      return found;
+    }
+
     if (priorityCandidates.length > 0) {
       const priorityResults = await Promise.all(
         priorityCandidates.map((u: string) => LanDiscovery.probeHost(u, 1100))
@@ -179,6 +185,10 @@ export class LanDiscovery {
       for (let i = 0; i < priorityResults.length; i++) {
         recordHit(priorityResults[i]);
       }
+    }
+
+    if (isAborted()) {
+      return found;
     }
 
     // 2. Scan active Wi-Fi /24 subnet in bounded parallel waves
@@ -204,8 +214,16 @@ export class LanDiscovery {
 
         const BATCH_SIZE = 32;
         for (let start = 0; start < subnetUrls.length; start += BATCH_SIZE) {
+          if (isAborted()) {
+            hilog.info(DOMAIN, TAG, 'LAN scan aborted cleanly');
+            return found;
+          }
           const slice = subnetUrls.slice(start, Math.min(subnetUrls.length, start + BATCH_SIZE));
           const hits = await Promise.all(slice.map((u: string) => LanDiscovery.probeHost(u, 750)));
+          if (isAborted()) {
+            hilog.info(DOMAIN, TAG, 'LAN scan aborted cleanly');
+            return found;
+          }
           for (let j = 0; j < hits.length; j++) {
             recordHit(hits[j]);
           }

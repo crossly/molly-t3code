@@ -1,5 +1,6 @@
 # Define project specific obfuscation rules here.
--enable-property-obfuscation
+# Keep property names unobfuscated so T3 Code Protocol v2 dynamic JSON payloads
+# and Record<string, Object> fields remain intact when release obfuscation is enabled.
 -enable-toplevel-obfuscation
 -enable-filename-obfuscation
 -enable-export-obfuscation

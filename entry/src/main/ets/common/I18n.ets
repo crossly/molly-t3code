@@ -5,7 +5,7 @@ export type LanguagePreference = 'system' | 'zh' | 'en';
 
 @ObservedV2
 class I18nState {
-  @Trace currentLang: AppLanguage = 'zh';
+  @Trace currentLang: AppLanguage = 'en';
   @Trace preference: LanguagePreference = 'system';
 }
 
@@ -23,10 +23,15 @@ export class I18n {
       return;
     }
     try {
-      const sys = i18n.System.getSystemLanguage().toLowerCase();
-      I18n.state.currentLang = sys.startsWith('zh') ? 'zh' : 'en';
+      const sys = i18n.System.getSystemLanguage().toLowerCase().replace('_', '-');
+      const isSimplifiedZh =
+        sys === 'zh' ||
+        sys.startsWith('zh-hans') ||
+        sys === 'zh-cn' ||
+        sys === 'zh-sg';
+      I18n.state.currentLang = isSimplifiedZh ? 'zh' : 'en';
     } catch (_e) {
-      I18n.state.currentLang = 'zh';
+      I18n.state.currentLang = 'en';
     }
   }
 

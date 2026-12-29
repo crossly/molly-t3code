@@ -178,7 +178,10 @@ struct UsageBreakdownCard {
             .fontColor(ThemeTokens.textPrimary(this.isDark))
           Text(
             this.usageTab === 'tokens'
-              ? `${formatUsageUsd(this.row.costUsd)} · ${this.row.records} 次`
+              ? I18n.text(
+                  `${formatUsageUsd(this.row.costUsd)} · ${this.row.records} 次`,
+                  `${formatUsageUsd(this.row.costUsd)} · ${this.row.records} ${this.row.records === 1 ? 'run' : 'runs'}`
+                )
               : `${formatUsageTokens(this.row.totalTokens)} · ${this.row.sharePercent}%`
           )
             .fontSize(10.5)

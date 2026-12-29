@@ -7,7 +7,6 @@ import { I18n } from '../common/I18n';
 import { MotionTokens } from '../common/MotionTokens';
 import { AccentPreset, ThemeTokens } from '../common/ThemeTokens';
 import { ComposerAttachment, RuntimeMode } from '../model/T3Models';
-import { VoiceInputManager } from '../protocol/VoiceInputManager';
 import { T3AppStore } from '../store/T3AppStore';
 import { runtimeModeIcon, runtimeModeShortLabel } from './RuntimeModePicker';
 import { WindowInsets } from './WindowInsets';
@@ -148,15 +147,10 @@ export struct ThreadComposer {
   @Param isActive: boolean = true;
   @Param floatingGlass: boolean = true;
   @Local pickingBusy: boolean = false;
-  @Local voiceListening: boolean = false;
-  @Local voiceWaveTick: number = 0;
   @Local composerEpoch: number = 0;
 
   private composerControllerA: TextAreaController = new TextAreaController();
   private composerControllerB: TextAreaController = new TextAreaController();
-  private voiceBaseDraft: string = '';
-  private voiceWaveTimer: number = -1;
-  private voiceSessionSeq: number = 0;
   private sendBusyLock: boolean = false;
   private lastSendClickMs: number = 0;
   private lastSentSnapshot: string = '';
@@ -211,13 +205,6 @@ export struct ThreadComposer {
       if (this.store.composerAttachmentMenuOpen) {
         this.store.composerAttachmentMenuOpen = false;
       }
-      if (this.voiceListening) {
-        // Invalidate session BEFORE stop() so trailing async ASR final frames cannot resurrect sent text
-        this.voiceSessionSeq++;
-        this.voiceListening = false;
-        this.stopVoiceWave();
-        VoiceInputManager.instance().stop().catch((_e: Error) => {});
-      }
 
       // Record suppression window before send/stopEditing so any synchronous IME commit echo is dropped
       this.lastSendClickMs = now;
@@ -248,14 +235,8 @@ export struct ThreadComposer {
 
   aboutToDisappear(): void {
     this.isDestroyed = true;
-    this.voiceSessionSeq++;
     if (this.store.composerAttachmentMenuOpen) {
       this.store.composerAttachmentMenuOpen = false;
-    }
-    this.stopVoiceWave();
-    if (this.voiceListening) {
-      VoiceInputManager.instance().cancel().catch((_e: Error) => {});
-      this.voiceListening = false;
     }
   }
 
@@ -265,12 +246,6 @@ export struct ThreadComposer {
       if (this.store.composerAttachmentMenuOpen) {
         this.store.composerAttachmentMenuOpen = false;
       }
-      if (this.voiceListening || this.voiceWaveTimer !== -1) {
-        this.voiceSessionSeq++;
-        this.stopVoiceWave();
-        VoiceInputManager.instance().cancel().catch((_e: Error) => {});
-        this.voiceListening = false;
-      }
     }
   }
 
@@ -278,12 +253,6 @@ export struct ThreadComposer {
   onSelectedThreadChanged(): void {
     if (this.store.composerAttachmentMenuOpen) {
       this.store.composerAttachmentMenuOpen = false;
-    }
-    if (this.voiceListening || this.voiceWaveTimer !== -1) {
-      this.voiceSessionSeq++;
-      this.stopVoiceWave();
-      VoiceInputManager.instance().cancel().catch((_e: Error) => {});
-      this.voiceListening = false;
     }
     this.suppressStaleOnChangeUntilMs = 0;
     this.lastSendClickMs = 0;
@@ -296,75 +265,6 @@ export struct ThreadComposer {
     } finally {
       this.sendBusyLock = false;
     }
-  }
-
-  private startVoiceWave(): void {
-    if (this.voiceWaveTimer === -1) {
-      this.voiceWaveTimer = setInterval(() => {
-        this.voiceWaveTick = (this.voiceWaveTick + 1) % 1000;
-      }, 170);
-    }
-  }
-
-  private stopVoiceWave(): void {
-    if (this.voiceWaveTimer !== -1) {
-      clearInterval(this.voiceWaveTimer);
-      this.voiceWaveTimer = -1;
-    }
-  }
-
-  private voiceBarHeight(idx: number): number {
-    const phase = this.voiceWaveTick * 0.85 + idx * 0.9;
-    return Math.round(5 + Math.abs(Math.sin(phase)) * 11);
-  }
-
-  private toggleVoiceDictation(): void {
-    if (this.voiceListening) {
-      this.voiceListening = false;
-      this.stopVoiceWave();
-      VoiceInputManager.instance().stop().catch((_e: Error) => {});
-      return;
-    }
-    const sessionId = ++this.voiceSessionSeq;
-    this.voiceBaseDraft = this.store.composerText;
-    this.startVoiceWave();
-    VoiceInputManager.instance().start(
-      this.store.getAbilityContext(),
-      (spoken: string, _isFinal: boolean) => {
-        if (this.isDestroyed || sessionId !== this.voiceSessionSeq) {
-          return;
-        }
-        const base = this.voiceBaseDraft;
-        const sep = base.length > 0 && !base.endsWith(' ') && !base.endsWith('\n') ? ' ' : '';
-        this.store.setComposerDraft(`${base}${sep}${spoken}`);
-      },
-      (listening: boolean, err: string) => {
-        if (this.isDestroyed || sessionId !== this.voiceSessionSeq) {
-          return;
-        }
-        this.voiceListening = listening;
-        if (!listening) {
-          this.stopVoiceWave();
-        }
-        if (err.length > 0) {
-          this.store.showToast(err, true);
-        }
-      }
-    ).catch((_e: Error) => {
-      if (this.isDestroyed || sessionId !== this.voiceSessionSeq) {
-        return;
-      }
-      this.voiceListening = false;
-      this.stopVoiceWave();
-    });
-  }
-
-  private cancelVoiceDictation(): void {
-    this.voiceSessionSeq++;
-    this.voiceListening = false;
-    this.stopVoiceWave();
-    VoiceInputManager.instance().cancel().catch((_e: Error) => {});
-    this.store.setComposerDraft(this.voiceBaseDraft);
   }
 
   private isWorking(): boolean {
@@ -688,45 +588,6 @@ export struct ThreadComposer {
         .border({ width: 0.6, color: ThemeTokens.accentBorderColor(this.store.isDark, this.store.settings.accent) })
       }
 
-      // Live Voice Dictation Banner
-      if (this.voiceListening) {
-        Row({ space: 10 }) {
-          Row({ space: 3 }) {
-            ForEach([0, 1, 2, 3, 4], (idx: number) => {
-              Column()
-                .width(3)
-                .height(this.voiceBarHeight(idx))
-                .borderRadius(2)
-                .backgroundColor(ThemeTokens.dangerText(this.store.isDark))
-            }, (idx: number) => `vw_${idx}`)
-          }
-          .height(18)
-          .alignItems(VerticalAlign.Center)
-
-          Text(I18n.text('正在聆听，说完点击停止…', 'Listening… tap stop when done'))
-            .fontSize(12)
-            .fontWeight(FontWeight.Medium)
-            .fontColor(ThemeTokens.dangerText(this.store.isDark))
-            .layoutWeight(1)
-
-          Text(I18n.text('取消', 'Cancel'))
-            .fontSize(11.5)
-            .fontWeight(600)
-            .fontColor(ThemeTokens.textSecondary(this.store.isDark))
-            .padding({ left: 9, right: 9, top: 4, bottom: 4 })
-            .borderRadius(99)
-            .backgroundColor(ThemeTokens.surfaceControlBg(this.store.isDark))
-            .onClick(() => {
-              this.cancelVoiceDictation();
-            })
-        }
-        .width('100%')
-        .padding({ left: 12, right: 10, top: 7, bottom: 7 })
-        .borderRadius(14)
-        .backgroundColor(ThemeTokens.cardBg(this.store.isDark))
-        .border({ width: 0.9, color: ThemeTokens.dangerText(this.store.isDark) })
-      }
-
       // Left-anchored Liquid-Glass Attachment Popover (emerges directly above the left '+' trigger!)
       if (this.store.composerAttachmentMenuOpen) {
         Row() {
@@ -999,7 +860,7 @@ export struct ThreadComposer {
             });
           })
 
-          // Contextual Pills Strip (left-aligned, zero-overflow safe so Mic & Send stay pinned on every screen size)
+          // Contextual Pills Strip (left-aligned, zero-overflow safe so Send stays pinned on every screen size)
           Scroll() {
             Row({ space: 5 }) {
               // Model Selector Pill (single-line ellipsis protected against narrow screens)
@@ -1148,32 +1009,6 @@ export struct ThreadComposer {
           .scrollBar(BarState.Off)
           .edgeEffect(EdgeEffect.None)
           .layoutWeight(1)
-
-          // Native HarmonyOS CoreSpeechKit Voice Input Button (clean ghost button at rest, active red stop square while listening)
-          Button({ type: ButtonType.Circle }) {
-            if (this.voiceListening) {
-              Column()
-                .width(9)
-                .height(9)
-                .borderRadius(2)
-                .backgroundColor('#FFFFFF')
-            } else {
-              SymbolGlyph($r('sys.symbol.mic'))
-                .fontSize(15)
-                .fontColor([ThemeTokens.textSecondary(this.store.isDark)])
-            }
-          }
-          .width(30)
-          .height(30)
-          .flexShrink(0)
-          .backgroundColor(
-            this.voiceListening
-              ? ThemeTokens.dangerText(this.store.isDark)
-              : Color.Transparent
-          )
-          .onClick(() => {
-            this.toggleVoiceDictation();
-          })
 
           // Prominent Monochrome Send / Stop Circle (crisp rounded stop square instead of pause bars!)
           if (this.isWorking() && !this.canSend()) {
