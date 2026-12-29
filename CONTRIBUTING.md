@@ -11,10 +11,14 @@ Thank you for your interest in contributing to **Molly T3Code**!
 ## Local Build & Verification
 
 ```bash
-# 1. Run static anti-regression checks (13/13 invariants must pass)
+# 1. Run static anti-regression checks (18/18 invariants must pass)
 node scripts/verify_gallery_invariants.mjs
 
-# 2. Build unsigned HAP via Hvigor
+# 2. Bump CalVer version (YYYY.0M.0D.MICRO) before cutting a release
+node scripts/bump_calver.mjs --dry-run
+node scripts/bump_calver.mjs
+
+# 3. Build unsigned HAP via Hvigor
 hvigorw assembleHap --mode module -p product=default -p buildMode=debug --no-daemon
 ```
 

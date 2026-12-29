@@ -1,4 +1,5 @@
 import { pasteboard } from '@kit.BasicServicesKit';
+import { APP_PROTOCOL_VERSION, APP_VERSION_NAME } from '../common/AppVersion';
 import { I18n, LanguagePreference } from '../common/I18n';
 import { MotionTokens } from '../common/MotionTokens';
 import { AccentPreset, ThemeTokens } from '../common/ThemeTokens';
@@ -735,7 +736,12 @@ export struct SettingsView {
         .width('100%')
 
         // Minimal Footer
-        Text(I18n.text('茉莉 T3Code · v0.1.3 · T3 Code Protocol v2', 'Molly T3Code · v0.1.3 · T3 Code Protocol v2'))
+        Text(
+          I18n.text(
+            `茉莉 T3Code · v${APP_VERSION_NAME} · T3 Code Protocol v${APP_PROTOCOL_VERSION}`,
+            `Molly T3Code · v${APP_VERSION_NAME} · T3 Code Protocol v${APP_PROTOCOL_VERSION}`
+          )
+        )
           .fontSize(12)
           .fontColor(ThemeTokens.textTertiary(this.store.isDark))
           .width('100%')

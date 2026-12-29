@@ -248,27 +248,48 @@ if (snapStart < 0 || snapDupIdx <= snapStart) {
   );
 }
 
-// 18. Cross-file version consistency across AppScope/app.json5, entry/oh-package.json5, SettingsView.ets, T3AppStore.ets & CHANGELOG.md
+// 18. Strict CalVer (https://calver.org/) & cross-file version consistency across AppScope/app.json5,
+//     entry/oh-package.json5, entry/src/main/ets/common/AppVersion.ets, SettingsView.ets, T3AppStore.ets & CHANGELOG.md
 const appJson5 = fs.readFileSync(path.join(root, 'AppScope/app.json5'), 'utf8');
 const verMatch = appJson5.match(/"versionName"\s*:\s*"([^"]+)"/);
-if (!verMatch) {
-  failures.push('Could not parse versionName from AppScope/app.json5');
+const codeMatch = appJson5.match(/"versionCode"\s*:\s*(\d+)/);
+if (!verMatch || !codeMatch) {
+  failures.push('Could not parse versionName / versionCode from AppScope/app.json5');
 } else {
   const ver = verMatch[1];
-  const entryPkg = fs.readFileSync(path.join(root, 'entry/oh-package.json5'), 'utf8');
-  const settingsView = fs.readFileSync(path.join(root, 'entry/src/main/ets/pages/SettingsView.ets'), 'utf8');
-  const changelog = fs.readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8');
-  if (!new RegExp(`"version"\\s*:\\s*"${ver.replace(/\./g, '\\.')}"`).test(entryPkg)) {
-    failures.push(`Version mismatch: entry/oh-package.json5 does not match AppScope/app.json5 (${ver})`);
-  }
-  if (!settingsView.includes(`v${ver}`)) {
-    failures.push(`Version mismatch: SettingsView.ets missing v${ver}`);
-  }
-  if (!store.includes(`Molly T3Code v${ver}`)) {
-    failures.push(`Version mismatch: T3AppStore.ets diagnostics header missing Molly T3Code v${ver}`);
-  }
-  if (!changelog.includes(`## v${ver}`)) {
-    failures.push(`Version mismatch: CHANGELOG.md missing ## v${ver}`);
+  const vcode = Number(codeMatch[1]);
+  const calverParts = /^(\d{4})\.(\d{2})\.(\d{2})\.(\d+)$/.exec(ver);
+  if (!calverParts) {
+    failures.push(`AppScope/app.json5 versionName "${ver}" MUST follow CalVer YYYY.0M.0D.MICRO (https://calver.org/)`);
+  } else {
+    const [, yyyy, mm, dd, micro] = calverParts;
+    const expectedOhpmVer = `${yyyy}.${Number(mm)}.${Number(dd)}`;
+    const expectedMinCode = Number(`${yyyy.slice(-2)}${mm}${dd}${String(Number(micro)).padStart(2, '0')}`);
+    if (vcode < expectedMinCode || vcode > 2147483647) {
+      failures.push(`AppScope/app.json5 versionCode (${vcode}) MUST follow monotonic YYMMDDNN >= ${expectedMinCode}`);
+    }
+    const entryPkg = fs.readFileSync(path.join(root, 'entry/oh-package.json5'), 'utf8');
+    const appVersionEts = fs.readFileSync(path.join(root, 'entry/src/main/ets/common/AppVersion.ets'), 'utf8');
+    const settingsView = fs.readFileSync(path.join(root, 'entry/src/main/ets/pages/SettingsView.ets'), 'utf8');
+    const changelog = fs.readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8');
+    if (!new RegExp(`"version"\\s*:\\s*"${expectedOhpmVer.replace(/\./g, '\\.')}"`).test(entryPkg)) {
+      failures.push(`Version mismatch: entry/oh-package.json5 MUST be ohpm-compatible CalVer "${expectedOhpmVer}"`);
+    }
+    if (!appVersionEts.includes(`APP_VERSION_NAME: string = '${ver}'`)) {
+      failures.push(`Version mismatch: AppVersion.ets APP_VERSION_NAME does not match "${ver}"`);
+    }
+    if (!appVersionEts.includes(`APP_VERSION_CODE: number = ${vcode}`)) {
+      failures.push(`Version mismatch: AppVersion.ets APP_VERSION_CODE does not match ${vcode}`);
+    }
+    if (!settingsView.includes('APP_VERSION_NAME')) {
+      failures.push('SettingsView.ets MUST reference APP_VERSION_NAME from AppVersion.ets (no hardcoded version)');
+    }
+    if (!store.includes('APP_VERSION_NAME')) {
+      failures.push('T3AppStore.ets diagnostics header MUST reference APP_VERSION_NAME from AppVersion.ets');
+    }
+    if (!changelog.includes(`## v${ver}`)) {
+      failures.push(`Version mismatch: CHANGELOG.md missing ## v${ver}`);
+    }
   }
 }
 

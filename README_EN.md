@@ -17,6 +17,7 @@
 [![HarmonyOS](https://img.shields.io/badge/HarmonyOS-API%2012--26-34397A?style=flat-square&logo=harmonyos&logoColor=white)](https://developer.huawei.com/)
 [![ArkUI V2](https://img.shields.io/badge/ArkUI-V2%20State%20%2F%20ArkTS-5B65D8?style=flat-square)](docs/ARCHITECTURE.md)
 [![Protocol](https://img.shields.io/badge/T3%20Protocol-v2%20%2B%20DPoP-55B87A?style=flat-square)](docs/ARCHITECTURE.md)
+[![CalVer](https://img.shields.io/badge/CalVer-YYYY.0M.0D.MICRO-10B981?style=flat-square)](https://calver.org/)
 [![License](https://img.shields.io/badge/License-MIT-2EA043?style=flat-square)](LICENSE)
 
 </div>

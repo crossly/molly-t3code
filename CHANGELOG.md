@@ -2,6 +2,15 @@
 
 All notable changes to **Molly T3Code（茉莉 T3Code）** are documented in this file.
 
+Starting from `v2026.12.29.1`, Molly T3Code follows **[CalVer](https://calver.org/)** (`YYYY.0M.0D.MICRO`, `versionCode: YYMMDDNN`).
+
+## v2026.12.29.1 (2026-12-29)
+
+### Highlights
+- **Upgraded Versioning to CalVer (`YYYY.0M.0D.MICRO`)**:
+  - Aligned release versioning with [CalVer](https://calver.org/) (`versionName: YYYY.0M.0D.MICRO`, `versionCode: YYMMDDNN`, ohpm `entry/oh-package.json5: YYYY.M.D`, Git tags `vYYYY.0M.0D.MICRO`), matching the Molly Native Series (`molly-herdr` / `herdr-molly-relay`).
+  - Introduced single-source-of-truth `entry/src/main/ets/common/AppVersion.ets` consumed by `SettingsView.ets` and `T3AppStore.ets` diagnostics, plus `scripts/bump_calver.mjs` (`--dry-run` supported) and strict CalVer invariant enforcement in `scripts/verify_gallery_invariants.mjs` (18/18 checks).
+
 ## v0.1.3 (2026-12-28)
 
 ### Highlights

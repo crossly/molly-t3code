@@ -4,6 +4,7 @@ import { fileIo } from '@kit.CoreFileKit';
 import { http } from '@kit.NetworkKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { AppLifecycleState } from '../common/AppLifecycleState';
+import { APP_PROTOCOL_VERSION, APP_VERSION_NAME } from '../common/AppVersion';
 import { AppLanguage, I18n, LanguagePreference } from '../common/I18n';
 import { AccentPreset } from '../common/ThemeTokens';
 import {
@@ -14587,7 +14588,7 @@ export class T3AppStore {
     const lines: string[] = [];
     lines.push('=== Molly T3Code Diagnostics Report ===');
     lines.push(`Generated: ${new Date().toISOString()}`);
-    lines.push(`App: Molly T3Code v0.1.3 (Protocol v2)`);
+    lines.push(`App: Molly T3Code v${APP_VERSION_NAME} (Protocol v${APP_PROTOCOL_VERSION})`);
     lines.push(`Viewport: ${viewportSummary}`);
     lines.push(`Host: ${env !== null ? `${env.label} (${env.status})` : 'None (offline)'}`);
     const activeUrl = env !== null && env.hostUrl.length > 0
